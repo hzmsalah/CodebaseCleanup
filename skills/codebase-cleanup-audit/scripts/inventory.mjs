@@ -463,7 +463,10 @@ function detectEnvironment(repoRoot, allTracked, sourceFiles, scope) {
     ) {
       hasBackend = true;
     }
-    if (/(^|\/)(admin|dashboard|portal|studio|backoffice|workflows|jobs|workers)\//.test(p)) {
+    if (
+      !p.startsWith(".github/workflows/") &&
+      /(^|\/)(admin|dashboard|portal|studio|backoffice|workflows|jobs|workers)\//.test(p)
+    ) {
       hasAdminOrWorkflowUi = true;
     }
     if (

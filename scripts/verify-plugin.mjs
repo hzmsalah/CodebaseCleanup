@@ -272,15 +272,17 @@ try {
   const statusAfter = run("git", ["status", "--porcelain"], webDir).stdout;
   assert.equal(statusAfter, statusBefore, "inventory.mjs mutated the target repository!");
 
-  // Fixture 2: Pure Python backend API.
+  // Fixture 2: Pure Python backend API with GitHub Actions workflow.
   const pyDir = join(work, "py-api");
   mkdirSync(join(pyDir, "app"), { recursive: true });
+  mkdirSync(join(pyDir, ".github", "workflows"), { recursive: true });
   initGit(pyDir);
   writeFileSync(
     join(pyDir, "pyproject.toml"),
     '[project]\nname = "billing"\ndependencies = ["fastapi"]\n[tool.ruff]\n[tool.mypy]\n[tool.pytest]\n',
   );
   writeFileSync(join(pyDir, "app", "main.py"), "def ping():\n    return 'ok'\n");
+  writeFileSync(join(pyDir, ".github", "workflows", "ci.yml"), "name: CI\n");
   assert.equal(run("git", ["add", "."], pyDir).status, 0);
   assert.equal(run("git", ["commit", "-m", "Init python fixture"], pyDir).status, 0);
 
@@ -294,7 +296,12 @@ try {
   assert.ok(pyReport.detected.testRunners.includes("pytest"));
   assert.ok(pyReport.detected.checklistSections.includes("A"));
   assert.ok(pyReport.detected.checklistSections.includes("E"));
+  assert.ok(pyReport.detected.checklistSections.includes("F"));
   assert.ok(!pyReport.detected.checklistSections.includes("B"));
+  assert.ok(
+    !pyReport.detected.checklistSections.includes("C"),
+    ".github/workflows/ should not trigger Section C stateful workflows",
+  );
   assert.ok(!pyReport.detected.checklistSections.includes("D"));
 
   // Fixture 3: Scoped polyglot monorepo + large-threshold trigger.

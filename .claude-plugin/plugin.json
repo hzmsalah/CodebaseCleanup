@@ -1,0 +1,22 @@
+{
+  "name": "codebase-cleanup-audit",
+  "version": "1.0.0",
+  "description": "Evidence-backed whole-codebase, scoped, or quick-triage cleanup audit with a strict falsification gate, Batches A/B/C approval, and batch-by-batch verification.",
+  "author": {
+    "name": "Hazem Salah",
+    "url": "https://github.com/hzmsalah"
+  },
+  "license": "MIT",
+  "keywords": [
+    "code-audit",
+    "cleanup",
+    "dead-code",
+    "refactoring",
+    "tech-debt",
+    "bug-hunting",
+    "code-quality",
+    "verification"
+  ],
+  "repository": "https://github.com/hzmsalah/CodebaseCleanup",
+  "homepage": "https://github.com/hzmsalah/CodebaseCleanup"
+}

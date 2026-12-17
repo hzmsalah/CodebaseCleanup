@@ -1,0 +1,18 @@
+{
+  "name": "codebase-cleanup-audit",
+  "displayName": "Codebase Cleanup Audit",
+  "version": "1.0.0",
+  "description": "Evidence-backed whole-codebase, scoped, or quick-triage cleanup audit with a strict falsification gate, Batches A/B/C approval, and batch-by-batch verification.",
+  "author": {
+    "name": "Hazem Salah",
+    "url": "https://github.com/hzmsalah"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Run a thorough read-only cleanup audit across this repository and group verified findings into Batches A, B, and C",
+    "Run a quick cleanup triage on our largest and most recently changed files to surface top P0 and P1 defects",
+    "Run an audit-only cleanup pass on our backend directory and report verified bugs and dead code without editing files"
+  ],
+  "repository": "https://github.com/hzmsalah/CodebaseCleanup",
+  "homepage": "https://github.com/hzmsalah/CodebaseCleanup"
+}

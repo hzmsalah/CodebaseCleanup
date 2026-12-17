@@ -1,7 +1,7 @@
 {
   "name": "codebase-cleanup-audit",
-  "version": "1.0.0",
-  "description": "Evidence-backed whole-codebase, scoped, or quick-triage cleanup audit with a strict falsification gate, Batches A/B/C approval, and batch-by-batch verification.",
+  "version": "1.1.0",
+  "description": "Evidence-backed whole-codebase, scoped, quick-triage, and API/server/SQL performance audit with a strict falsification gate, Batches A/B/C approval, and batch-by-batch verification.",
   "author": {
     "name": "Hazem Salah",
     "url": "https://github.com/hzmsalah"
@@ -15,7 +15,10 @@
     "tech-debt",
     "bug-hunting",
     "code-quality",
-    "verification"
+    "verification",
+    "api-performance",
+    "server-health",
+    "sql"
   ],
   "repository": "https://github.com/hzmsalah/CodebaseCleanup",
   "homepage": "https://github.com/hzmsalah/CodebaseCleanup"

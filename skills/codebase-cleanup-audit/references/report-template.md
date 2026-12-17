@@ -84,3 +84,16 @@ Choose how you want to proceed (no files have been modified yet):
 - **Option 2:** Execute **Batches A + B + C**, verifying the full gate between each batch.
 - **Option 3:** Execute **Batch A only**, or specify custom IDs (for example: *"Run A + B, skip B-03, include C-01"*).
 ```
+
+## Optional performance section
+
+Give UTC windows, release boundary, scope, traffic and missing evidence first.
+Attach the [performance comparison](./api-server-performance.md) when available.
+List the worst individual regressions alongside improvements. Keep layer-specific
+denominators, coverage and the meaning of each unit visible.
+
+| ID | Evidence and location | Before | After | User impact | Confidence and counterevidence | Proposed fix | Validation and rollback |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+
+Separate unknowns, next measurements and out-of-scope operations. An empty
+telemetry export is insufficient to mark a service healthy.

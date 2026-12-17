@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Standalone verification script for the public `codebase-cleanup-audit` repo.
 // Validates plugin manifests, agentskills.io SKILL.md compliance, markdown
-// link integrity, and end-to-end smoke tests for scripts/inventory.mjs using
-// Node.js built-ins only.
+// link integrity, synthetic example fixtures, and end-to-end smoke tests for
+// scripts/inventory.mjs using Node.js built-ins only.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -131,6 +131,7 @@ for (const key of Object.keys(agy)) {
 assert.equal(agy.name, "codebase-cleanup-audit");
 assert.equal(claude.name, "codebase-cleanup-audit");
 assert.equal(agy.version, claude.version);
+assert.match(agy.version, /^\d+\.\d+\.\d+$/, `Release version should be clean semver: ${agy.version}`);
 assert.equal(agy.repository, "https://github.com/hzmsalah/CodebaseCleanup");
 assert.equal(claude.repository, agy.repository);
 assert.ok(Array.isArray(agy.suggestedPrompts) && agy.suggestedPrompts.length === 3);
@@ -146,14 +147,32 @@ for (const rel of [
   "LICENSE",
   "README.md",
   "USE-CASES.md",
+  "USAGE-AR.md",
+  "examples/before.json",
+  "examples/after.json",
   "skills/codebase-cleanup-audit/SKILL.md",
   "skills/codebase-cleanup-audit/references/lane-checklists.md",
   "skills/codebase-cleanup-audit/references/report-template.md",
+  "skills/codebase-cleanup-audit/references/api-server-performance.md",
+  "skills/codebase-cleanup-audit/references/sql-server.md",
+  "skills/codebase-cleanup-audit/references/query-store.sql",
   "skills/codebase-cleanup-audit/scripts/inventory.mjs",
+  "skills/codebase-cleanup-audit/scripts/api_window.py",
+  "skills/codebase-cleanup-audit/scripts/host_sample.py",
+  "skills/codebase-cleanup-audit/scripts/compare_windows.py",
+  "skills/codebase-cleanup-audit/tests/test_api_window.py",
+  "skills/codebase-cleanup-audit/tests/test_compare_windows.py",
+  "skills/codebase-cleanup-audit/tests/test_host_sample.py",
+  "skills/codebase-cleanup-audit/tests/test_pipeline.py",
 ]) {
   const abs = join(root, rel);
   assert.ok(existsSync(abs), `Missing required file: ${rel}`);
   assert.ok(readFileSync(abs, "utf8").trim().length > 0, `Empty required file: ${rel}`);
+}
+
+for (const example of ["examples/before.json", "examples/after.json"]) {
+  const parsed = JSON.parse(readFileSync(join(root, example), "utf8"));
+  assert.ok(parsed && typeof parsed === "object" && parsed.api, `Invalid fixture: ${example}`);
 }
 
 // 2. Validate SKILL.md against agentskills.io spec and cross-agent portability.
@@ -181,11 +200,21 @@ for (const term of FORBIDDEN_HARNESS_TERMS) {
   assert.ok(!skillMd.includes(term), `Antigravity-only term leaked into SKILL.md: ${term}`);
 }
 assert.match(skillMd, /Quick Mode/i);
+assert.match(skillMd, /API & server performance mode/i);
 assert.match(skillMd, /Falsification Pass/i);
 assert.match(skillMd, /git status --porcelain/);
 
 // 3. Validate all relative links in core Markdown documents.
-for (const mdFile of [join(root, "README.md"), join(root, "USE-CASES.md"), skillMdPath]) {
+for (const mdFile of [
+  join(root, "README.md"),
+  join(root, "USE-CASES.md"),
+  join(root, "USAGE-AR.md"),
+  skillMdPath,
+  join(skillDir, "references", "lane-checklists.md"),
+  join(skillDir, "references", "report-template.md"),
+  join(skillDir, "references", "api-server-performance.md"),
+  join(skillDir, "references", "sql-server.md"),
+]) {
   verifyRelativeLinks(mdFile);
 }
 

@@ -1,6 +1,6 @@
 # Use Cases & Walkthroughs
 
-Three realistic transcripts showing how `codebase-cleanup-audit` adapts to different repositories, stacks, and time budgets.
+Four realistic transcripts showing how `codebase-cleanup-audit` adapts to different repositories, stacks, performance incidents, and time budgets.
 
 ---
 
@@ -53,3 +53,16 @@ Three realistic transcripts showing how `codebase-cleanup-audit` adapts to diffe
 1. **Stage 0 (Scoped Inventory):** Runs `node scripts/inventory.mjs --target . --scope services/billing`. Detects 28 Python files (`python, fastapi`), installed analyzers `ruff, mypy`, test runner `pytest`, and zero UI/CSS files. Automatically skips UI/CSS lanes and recommends **Sections A, E, and F** only.
 2. **Stage 1:** Audits `services/billing` with Python/backend checklists (catches a blocking `requests.post` call inside an `async def` webhook handler and a mutable default argument in a retry helper).
 3. **Stage 2:** Verifies exact lines and trigger paths, checks `__all__` and FastAPI dependency injection before confirming one genuinely dead helper module, delivers the Batch A/B/C report inline without writing any files to disk, and **stops cleanly** (Audit-Only mode).
+
+---
+
+## Use Case 4: API & Server Performance Release Comparison
+
+**Prompt:**
+> Compare the five minutes before and after a release with the supplied edge, application, host, and database snapshots. Show which endpoints got worse, check the source for likely causes, and report only.
+
+**What happens:**
+1. Follows [api-server-performance.md](./skills/codebase-cleanup-audit/references/api-server-performance.md) without touching live infrastructure or modifying source files.
+2. Runs `compare_windows.py` on the matching UTC windows (demonstrated offline with the synthetic [before.json](./examples/before.json) and [after.json](./examples/after.json) fixtures), keeping edge, application, host, and SQL layers separate.
+3. Flags that overall p95 improved (`199 ms -> 124 ms`) while the `checkout` route regressed sharply (`200 ms -> 380 ms`, `5xx: 2 -> 20`) — falsifying traffic-mix shifts with the matched-200 calculation and correlating code paths, retry safety, and [SQL evidence](./skills/codebase-cleanup-audit/references/sql-server.md).
+4. Returns a decision-ready report with priority, validation steps, rollback triggers, and open hypotheses, stopping cleanly at the report.

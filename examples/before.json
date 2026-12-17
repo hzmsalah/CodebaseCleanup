@@ -1,0 +1,103 @@
+{
+  "start_utc": "2025-01-06T12:00:00Z",
+  "end_utc_exclusive": "2025-01-06T12:05:00Z",
+  "seconds": 300.0,
+  "log_bounds_cover": true,
+  "parse_errors": 0,
+  "api": {
+    "n": 10000,
+    "bytes": 58575440,
+    "n200": 9280,
+    "b200": 58562000,
+    "n2xx": 9380,
+    "n304": 500,
+    "n409": 40,
+    "n499": 15,
+    "n4xx_other": 59,
+    "n5xx": 6,
+    "timed_n": 9380,
+    "p50_ms": 50.0,
+    "p95_ms": 199.0,
+    "p99_ms": 296.0,
+    "upstream_n": 9380,
+    "upstream_p95_ms": 194.0
+  },
+  "families": {
+    "sessions": {
+      "n": 6000,
+      "bytes": 54723840,
+      "n200": 5700,
+      "b200": 54720000,
+      "n2xx": 5700,
+      "n304": 260,
+      "n409": 0,
+      "n499": 10,
+      "n4xx_other": 28,
+      "n5xx": 2,
+      "timed_n": 5700,
+      "p50_ms": 48.0,
+      "p95_ms": 220.0,
+      "p99_ms": 300.0,
+      "upstream_n": 5700,
+      "upstream_p95_ms": 215.0
+    },
+    "checkout": {
+      "n": 2000,
+      "bytes": 1566016,
+      "n200": 1950,
+      "b200": 1560000,
+      "n2xx": 1950,
+      "n304": 0,
+      "n409": 40,
+      "n499": 3,
+      "n4xx_other": 5,
+      "n5xx": 2,
+      "timed_n": 1950,
+      "p50_ms": 60.0,
+      "p95_ms": 200.0,
+      "p99_ms": 280.0,
+      "upstream_n": 1950,
+      "upstream_p95_ms": 195.0
+    },
+    "other": {
+      "n": 2000,
+      "bytes": 2285584,
+      "n200": 1630,
+      "b200": 2282000,
+      "n2xx": 1730,
+      "n304": 240,
+      "n409": 0,
+      "n499": 2,
+      "n4xx_other": 26,
+      "n5xx": 2,
+      "timed_n": 1730,
+      "p50_ms": 35.0,
+      "p95_ms": 135.0,
+      "p99_ms": 185.0,
+      "upstream_n": 1730,
+      "upstream_p95_ms": 130.0
+    }
+  },
+  "host": {
+    "cpu_busy_pct": 55.2,
+    "iowait_pct": 3.8,
+    "memory_used_pct": 62.5,
+    "swap_total_gib": 2,
+    "swap_used_gib": 0.125,
+    "swap_used_pct": 6.25,
+    "disk_used_pct": 48,
+    "disk_free_gib": 52
+  },
+  "sql": {
+    "session_lookup": {
+      "calls": 5700,
+      "avg_ms": 18,
+      "cpu_ms": 7,
+      "logical_reads": 120
+    }
+  },
+  "incidents": {
+    "server_500": 6,
+    "slow": 83
+  }
+}

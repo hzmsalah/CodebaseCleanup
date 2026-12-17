@@ -155,3 +155,10 @@ or unused, verify it is **not** consumed via:
 4. **Tooling & non-code consumers:** HTML templates, server-rendered views,
    email/print templates, CI workflows, Dockerfiles, `Makefile`, docs scripts,
    or test fixtures/helpers.
+
+## API and server performance
+
+Use [the performance lane](./api-server-performance.md) for API latency, server
+pressure or release comparisons. Recheck hot handlers, database round trips,
+retry behavior, background work and client call patterns against telemetry.
+Separate measured symptoms, verified causes and outstanding hypotheses.

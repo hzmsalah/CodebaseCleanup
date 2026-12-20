@@ -115,10 +115,17 @@ class HistoryExcelTest(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), b"existing")
 
     def test_english_ltr_workbook(self):
-        report = h.reconcile(self.base, dict(h.template(self.base), revision="v2", scope="web",
-                                             new=[finding(1)]), self.t, lang="en")
+        states = [*excel.COLOURS]
+        self.report["issues"] = [dict(id="A-01", status="مشكلة جديدة", title="Double submit")]
+        self.report["summary"] = dict(
+            total=1, counts=dict.fromkeys(states, 0) | {"مشكلة جديدة": 1},
+            newly_fixed=[], reopened=[], new_ids=["A-01"], unlisted=0,
+            plan=[dict(ids=["A-01"], title="Checkout", problem="Double submit",
+                       solution="Disable button", expected="Single submit", guard="Replay test")],
+            transitions=[], verify=[],
+        )
         out = self.output.with_name("english.xlsx")
-        write_excel(report, out, lang="en")
+        excel.write_excel(self.report, out, lang="en")
         book = openpyxl.load_workbook(out)
         self.addCleanup(book.close)
         self.assertEqual(book.sheetnames, ["Audit Summary", "Issue Tracker", "Solutions & Changes"])

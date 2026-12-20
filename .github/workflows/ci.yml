@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Validate manifests, skill, docs, perf and installer (${{ matrix.os }})
+    name: Validate manifests, all 5 skills, openpyxl export and installer (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
@@ -31,12 +31,18 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Set up Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
-      - name: Run plugin verification and ProjectDocs tests
+      - name: Install optional openpyxl for full Excel test coverage
+        run: python -m pip install --quiet openpyxl
+      - name: Run plugin verification, link isolation, and ProjectDocs tests
         run: node scripts/verify-plugin.mjs
-      - name: Run skill Python test suite
-        run: python -B -m unittest discover -s skills/codebase-cleanup-audit/tests -v
-      - name: Run portable installer tests
+      - name: Run api-server-performance tests
+        run: python -B -m unittest discover -s skills/api-server-performance/tests -v
+      - name: Run android-vitals tests
+        run: python -B -m unittest discover -s skills/android-vitals/tests -v
+      - name: Run audit-history and Excel tests
+        run: python -B -m unittest discover -s skills/audit-history/tests -v
+      - name: Run portable multi-skill installer tests
         run: python -B -m unittest discover -s tests -v

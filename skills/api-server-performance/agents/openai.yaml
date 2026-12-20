@@ -1,0 +1,4 @@
+interface:
+  display_name: "API & Server Performance"
+  short_description: "Offline Nginx, Linux host, and SQL before/after performance comparison"
+  default_prompt: "Use $api-server-performance to compare before and after API, host, and SQL snapshots and correlate regressions with source code without modifying files."

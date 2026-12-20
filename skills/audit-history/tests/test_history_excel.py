@@ -113,3 +113,14 @@ class HistoryExcelTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             excel.write_excel(self.report, self.output)
         self.assertEqual(self.output.read_bytes(), b"existing")
+
+    def test_english_ltr_workbook(self):
+        report = h.reconcile(self.base, dict(h.template(self.base), revision="v2", scope="web",
+                                             new=[finding(1)]), self.t, lang="en")
+        out = self.output.with_name("english.xlsx")
+        write_excel(report, out, lang="en")
+        book = openpyxl.load_workbook(out)
+        self.addCleanup(book.close)
+        self.assertEqual(book.sheetnames, ["Audit Summary", "Issue Tracker", "Solutions & Changes"])
+        self.assertFalse(book["Audit Summary"].sheet_view.rightToLeft)
+        self.assertEqual(book["Issue Tracker"]["B3"].value, "New Issue")

@@ -111,3 +111,21 @@ class AndroidVitals(unittest.TestCase):
         self.path.unlink()
         with self.assertRaises(ValueError):
             read_vitals(self.path)
+
+    def test_english_description_and_standalone_cli(self):
+        import io
+        from contextlib import redirect_stdout
+        from android_vitals import main as vitals_main
+
+        data = self.read()
+        lines_en = describe_vitals(data, target=80, lang="en")
+        self.assertIn("Matched R8 statistics", lines_en[1])
+        self.assertIn("Project target (> 80% on each ratio): met.", lines_en[3])
+        self.assertIn("Project target (> 99% on each ratio): not met.", describe_vitals(data, target=99, lang="en")[3])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            vitals_main([str(self.path), "--target", "80", "--lang", "en", "--format", "json"])
+        payload = json.loads(buf.getvalue())
+        self.assertEqual(payload["android_target"], 80)
+        self.assertEqual(len(payload["android"]), 1)
+        self.assertTrue(any("Matched R8 statistics" in line for line in payload["summary"]))

@@ -169,6 +169,15 @@ class TestCommandLine(unittest.TestCase):
         left.write_text('{"start_utc":"' + PRIVATE + '",' + json.dumps(self.left)[1:], encoding="utf-8")
         self.cli(left, error=True)
 
+    def test_bilingual_markdown_en_and_ar(self):
+        left, right = self.fixture("left", self.left), self.fixture("right", self.right)
+        md_en = self.cli(left, right, "--lang", "en")
+        self.assertIn("# API & Server Performance Comparison", md_en)
+        self.assertIn("| Metric | Before | After | Change |", md_en)
+        md_ar = self.cli(left, right, "--lang", "ar")
+        self.assertIn("# مراجعة أداء الـAPI والسيرفر", md_ar)
+        self.assertIn("| المؤشر | قبل | بعد | التغيّر |", md_ar)
+
 
 if __name__ == "__main__":
     unittest.main()

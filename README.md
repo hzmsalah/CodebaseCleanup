@@ -1,10 +1,26 @@
-# Codebase Cleanup & Project Audit Skill
+# Codebase Cleanup & Project Audit Suite (`v2.0.0`)
 
-An evidence-backed, stack-agnostic codebase cleanup, performance, documentation, web accessibility, and Android vitals audit skill (`skills/codebase-cleanup-audit/`) packaged as a portable **Agent Skill** and multi-ecosystem **Plugin** bundle. Built by **Hazem Salah** and **Ammar Shihattah** (combining [CodebaseCleanup](https://github.com/hzmsalah/CodebaseCleanup) and [ProjectDocs](https://github.com/hzmsalah/ProjectDocs)).
+A modular, evidence-backed **multi-skill audit suite** co-authored by **Hazem Salah** and **Ammar Shihattah** (combining [CodebaseCleanup](https://github.com/hzmsalah/CodebaseCleanup) and [ProjectDocs](https://github.com/hzmsalah/ProjectDocs)).
 
-[دليل التثبيت والاستخدام بالمصري](./USAGE-AR.md) · [Performance workflow](./skills/codebase-cleanup-audit/references/api-server-performance.md) · [Review history](./skills/codebase-cleanup-audit/references/review-history.md) · [Worked examples](./USE-CASES.md)
+Install **one lean skill** for fast, zero-ceremony audits — or install the **full 5-skill suite** and invoke `/project-audit` for a complete cross-revision team release review across code, API/SQL performance, Android vitals, web accessibility, and documentation.
+
+[دليل التثبيت والاستخدام بالمصري](./USAGE-AR.md) · [Worked examples](./USE-CASES.md) · [Authors & provenance](./AUTHORS.md)
 
 Works across **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **Gemini CLI**, **OpenCode**, **GitHub Copilot**, and any Agent Skills-compatible coding agent.
+
+---
+
+## Included Skills (Use Individually or Together)
+
+| Skill | Invocation | Runtime Needed | What It Does |
+| :--- | :--- | :--- | :--- |
+| **[codebase-cleanup-audit](./skills/codebase-cleanup-audit/SKILL.md)** | `/codebase-cleanup-audit` | Git *(optional Node 20+)* | Lean core: Thorough, Quick, Scoped, or Audit-Only code & web cleanup, `inventory.mjs`, strict Falsification Gate, and Batch A/B/C remediation with zero Python required. |
+| **[api-server-performance](./skills/api-server-performance/SKILL.md)** | `/api-server-performance` | Python 3.10+ *(stdlib)* | Offline Nginx combined/JSONL aggregation (`api_window.py`), bounded Linux procfs sampler (`host_sample.py`), SQL Server Query Store / PostgreSQL evidence, and `--lang en\|ar` regression analysis (`compare_windows.py`). |
+| **[android-vitals](./skills/android-vitals/SKILL.md)** | `/android-vitals` | Python 3.10+ *(stdlib)* | Offline Android CLI DEX/R8 analysis (`android_vitals.py --lang en\|ar`), Play Console 25% thresholds, R8 overflow detection, optional `--target` checks, and ProGuard/R8 keep-rule audits. |
+| **[audit-history](./skills/audit-history/SKILL.md)** | `/audit-history` | Python 3.10+ *(+ Node 20+ for ProjectDocs; optional `openpyxl`)* | Cross-revision register outside Git (`~/.local/state/codebase-audit`), 5 strict evidence-backed states, bilingual English LTR / Arabic RTL Markdown + A4-printable HTML + optional Excel briefs, and ProjectDocs inspection/scaffolding. |
+| **[project-audit](./skills/project-audit/SKILL.md)** | `/project-audit` | Orchestrator *(pure Markdown)* | **One-command team workflow:** combines all 4 specialist skills in a single prompt, loads prior history, runs every applicable lane, reconciles findings, and outputs the full register + decision brief. |
+
+Every specialist skill is **100% self-contained** inside its own directory — installing just one skill never breaks links or imports.
 
 ---
 
@@ -12,14 +28,19 @@ Works across **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **Gemini C
 
 ### Option 1: Portable Agent Skill CLI (Antigravity, Claude Code, Codex, Cursor, OpenCode, Copilot)
 ```bash
+# Install the entire 5-skill suite
 npx skills add hzmsalah/CodebaseCleanup
-```
-Or target the skill explicitly:
-```bash
+
+# Or install only the lean code cleanup skill (zero Python required)
 npx skills add hzmsalah/CodebaseCleanup --skill codebase-cleanup-audit
+
+# Or any other single specialist skill
+npx skills add hzmsalah/CodebaseCleanup --skill api-server-performance
+npx skills add hzmsalah/CodebaseCleanup --skill android-vitals
+npx skills add hzmsalah/CodebaseCleanup --skill audit-history
 ```
 
-### Option 2: Antigravity / Claude Code Plugin
+### Option 2: Antigravity / Claude Code Plugin (All 5 Skills as One Bundle)
 ```bash
 # Antigravity
 agy plugin install https://github.com/hzmsalah/CodebaseCleanup
@@ -29,62 +50,57 @@ For **Claude Code**, install from `https://github.com/hzmsalah/CodebaseCleanup` 
 ### Option 3: Local / Offline Installer (`install.py`, ideal for Codex)
 From a clone or extracted copy of this repository:
 ```bash
-# Install globally to ~/.agents/skills/codebase-cleanup-audit (use --dry-run to preview)
+# Install all 5 skills globally to ~/.agents/skills/ (use --dry-run to preview)
 python3 install.py
 
-# Or install into a single repository's .agents/skills/
+# Install only specific skill(s)
+python3 install.py --skill codebase-cleanup-audit
+
+# Install into a single project's .agents/skills/
 python3 install.py --project "/path/to/repo"
 ```
-`install.py` preserves existing differing copies untouched and includes hidden template files. Keep a single active copy and open a new session after installing.
-
-**Starter prompt:**
-> `/codebase-cleanup-audit` Review this project in read-only mode. Compare it with its last report, show verified evidence, and summarize the highest-impact fixes without editing, building, or deploying.
+`install.py` validates every requested skill before writing, preserves existing differing customizations untouched, and includes hidden ProjectDocs template files. Open a new session after installing.
 
 ---
 
-## What You Can Audit
+## Two Ways to Run It
 
-| Request | Evidence & Scope |
-| :--- | :--- |
-| **Thorough or Quick code cleanup** | Read-only Git inventory (`inventory.mjs`), churn hotspots, stack-matched checklists ([lane-checklists.md](./skills/codebase-cleanup-audit/references/lane-checklists.md)), strict Falsification Gate, and risk-separated Batches A/B/C with batch-by-batch gate verification. |
-| **API, server & SQL performance** | Local Nginx combined/JSONL logs ([api_window.py](./skills/codebase-cleanup-audit/scripts/api_window.py)), custom route patterns ([routes.json](./examples/routes.json)), bounded Linux host sampling ([host_sample.py](./skills/codebase-cleanup-audit/scripts/host_sample.py)), [SQL Server Query Store / PostgreSQL evidence](./skills/codebase-cleanup-audit/references/sql-server.md), and before/after regression analysis ([compare_windows.py](./skills/codebase-cleanup-audit/scripts/compare_windows.py)). |
-| **Web experience & SQL safety** | [W3Schools-informed checks](./skills/codebase-cleanup-audit/references/web-guidance.md) for HTML semantics, forms, keyboard/focus, contrast, responsive RTL/LTR layout, JS/DOM performance, and parameterized SQL. |
-| **Android vitals & DEX / R8** | [Saved Android CLI JSON](./skills/codebase-cleanup-audit/references/android-vitals.md) (`android_vitals.py`), separating estimates from matched R8 statistics, checking known R8 overflow versions, and evaluating optional `--android-target` goals. |
-| **ProjectDocs & handbook** | [ProjectDocs workflow](./skills/codebase-cleanup-audit/references/project-spec.md) read-only doc inventory, spec readiness, and code-vs-handbook checks. Scaffolding, doc moves, and tooling upgrades run only when explicitly requested. |
+- **Fast, zero-ceremony audit (Open Source or Quick PR Triage):**
+  > `/codebase-cleanup-audit` Run a quick read-only cleanup audit on `packages/api` and group verified bugs into Batches A, B, and C.
+- **Full cross-revision team release audit (One Single Workflow):**
+  > `/project-audit` Review this project in read-only mode across code, docs, web, API performance, and Android vitals. Compare against the last report and summarize prioritized fixes, expected user changes, and acceptance checks.
 
 ---
 
-## Cumulative Review History & Decision Briefs
+## Bilingual Output (`--lang en|ar`) & Smoke Test
 
-Audits track verified issues across revisions outside your Git repository (defaulting to `~/.local/state/codebase-audit`, overridable via `CODEBASE_AUDIT_REPORTS` or `--reports`):
+All Python renderers support both **English LTR** (`--lang en`) and **Egyptian Arabic RTL** (`--lang ar`) — including Markdown tables, A4-printable standalone HTML briefs, and Excel workbooks.
 
-- **Stable IDs & 5 evidence-backed states:** Every issue keeps its ID across revisions and transitions only on verified evidence (**لسه موجودة**, **اتصلحت جزئيًا**, **اتصلحت واتختبرت**, **مشكلة جديدة**, **محتاجة تحقق**).
-- **Multiple outputs:** Cumulative JSON register, detailed Markdown report, self-contained responsive/A4-printable HTML summary brief, short Markdown summary, and optional Excel workbook (`--excel` when `openpyxl` is installed).
-- See [review-history.md](./skills/codebase-cleanup-audit/references/review-history.md) for the schema, legacy Excel import, and read-only summary reprints.
-
----
-
-## Requirements & Smoke Test
-
-- **Git**, **Python 3.10+**, and **Node.js 20+** (core scripts use standard libraries only; `openpyxl` is optional for Excel export; `host_sample.py` requires Linux).
-
-Try the synthetic before/after API comparison without touching any live service:
+Try the synthetic before/after API comparison offline with Python 3.10+ (zero pip dependencies):
 
 ```bash
-python3 -B skills/codebase-cleanup-audit/scripts/compare_windows.py examples/before.json examples/after.json
+# English (default)
+python3 -B skills/api-server-performance/scripts/compare_windows.py examples/before.json examples/after.json
+
+# Arabic
+python3 -B skills/api-server-performance/scripts/compare_windows.py examples/before.json examples/after.json --lang ar
 ```
 
-The fixtures ([before.json](./examples/before.json) and [after.json](./examples/after.json)) demonstrate how an overall p95 improvement (`199 ms -> 124 ms`) can still hide a severe `checkout` regression (`200 ms -> 380 ms`, `5xx: 2 -> 20`).
+The synthetic fixtures ([before.json](./examples/before.json), [after.json](./examples/after.json), and custom [routes.json](./examples/routes.json)) demonstrate how an overall p95 improvement (`199 ms -> 124 ms`) can still hide a severe `checkout` regression (`200 ms -> 380 ms`, `5xx: 2 -> 20`).
 
-### Run the Full Verification Suite
+---
+
+## Verify Locally
 
 ```bash
 node scripts/verify-plugin.mjs
-python3 -B -m unittest discover -s skills/codebase-cleanup-audit/tests -v
+python3 -B -m unittest discover -s skills/api-server-performance/tests -v
+python3 -B -m unittest discover -s skills/android-vitals/tests -v
+python3 -B -m unittest discover -s skills/audit-history/tests -v
 python3 -B -m unittest discover -s tests -v
 ```
-*(Use `python` instead of `python3` on Windows. Excel export tests skip automatically when `openpyxl` is not installed.)*
+*(Use `python` instead of `python3` on Windows. Install optional `openpyxl` to run the Excel workbook export tests.)*
 
 ## Credits & License
 
-See [AUTHORS.md](./AUTHORS.md) for full authorship and provenance. Released under the [MIT License](./LICENSE) (embedded ProjectDocs template under [LICENSE-ProjectDocs](./skills/codebase-cleanup-audit/LICENSE-ProjectDocs)).
+Co-authored by **Hazem Salah** and **Ammar Shihattah** — see [AUTHORS.md](./AUTHORS.md). Released under the [MIT License](./LICENSE) (embedded ProjectDocs template under [LICENSE-ProjectDocs](./skills/audit-history/LICENSE-ProjectDocs)).

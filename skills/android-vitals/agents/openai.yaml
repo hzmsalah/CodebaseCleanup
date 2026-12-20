@@ -1,0 +1,4 @@
+interface:
+  display_name: "Android Vitals & DEX"
+  short_description: "Offline Android CLI R8/DEX optimization analysis and keep-rule review"
+  default_prompt: "Use $android-vitals to inspect saved Android CLI optimization JSON, verify R8 thresholds, and review keep rules without building or editing files."

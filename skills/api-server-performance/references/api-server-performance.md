@@ -2,13 +2,13 @@
 
 Use this lane for a single health assessment, a targeted slowdown or a release comparison. Report in the user's language. Keep the original falsification and approval gates. Performance work can start from a code tree, a saved baseline or two aggregate snapshots.
 
-Load the [previous audit](./review-history.md) before this lane. At the end,
-reconcile the entire register, retaining untested items from other lanes.
-A metric comparison alone cannot mark a code fix tested.
-Follow the detailed performance report with the [final brief](./review-history.md#3-final-brief).
-Separate observed changes from proposed improvements. Explain who benefits,
-the operational trade-off and how to remeasure under comparable conditions.
-Keep stale or incompatible timings in the verification section.
+When running alongside the `audit-history` skill (or via `project-audit`), load
+the prior audit register before this lane and reconcile the full register at the
+end, retaining untested items from other lanes. A metric comparison alone cannot
+mark a code fix tested. Separate observed changes from proposed improvements,
+explain who benefits, note operational trade-offs, and state how to remeasure
+under comparable conditions. Keep stale or incompatible timings in the
+verification section.
 
 ## 0. Set the comparison up
 
@@ -94,8 +94,8 @@ Use [compare_windows.py](../scripts/compare_windows.py) on snapshots of at most 
 
 ```sh
 python3 -B scripts/compare_windows.py baseline.json
-python3 -B scripts/compare_windows.py before.json after.json
-python3 -B scripts/compare_windows.py before.json after.json --host-before h1.json --host-after h2.json --sql-before s1.json --sql-after s2.json --format json
+python3 -B scripts/compare_windows.py before.json after.json --lang en
+python3 -B scripts/compare_windows.py before.json after.json --host-before h1.json --host-after h2.json --sql-before s1.json --sql-after s2.json --lang ar --format json
 ```
 
 - Accept a single snapshot, ordered pair, or one object with `before` and `after`. Each snapshot includes `start_utc`, `end_utc_exclusive` and at least one group. Include `api` and optional `families` from the log tool, `host` from the sampler, `sql` from reviewed exports or `incidents` as public symbolic names mapped to event counts. An inline group asserts that its time window matches exactly. Sidecars must have matching instants and cannot override a group. When clocks differ, keep the sources separate. Host and SQL alone can each be compared independently.

@@ -138,3 +138,17 @@ class ReviewSummary(unittest.TestCase):
             self.save(self.review(new=[finding(2)]))
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.folder.iterdir()})
         self.assertEqual(h.load(self.folder, "Demo"), self.base)
+
+    def test_english_ltr_and_arabic_rtl_outputs(self):
+        report = self.review(new=[finding(1)], plan=[group("cart/price-1")])
+        brief_en = h.build_summary(report, [group("cart/price-1")], lang="en")
+        html_en = h.render_html(brief_en, lang="en")
+        md_en = h.summary_markdown(brief_en, lang="en")
+        full_en = h.markdown(report, lang="en")
+        self.assertIn('<html lang="en" dir="ltr">', html_en)
+        self.assertIn("Priority Fixes", html_en)
+        self.assertIn("# Audit Brief — Demo", md_en)
+        self.assertIn("New Issue", md_en)
+        self.assertIn("# Audit Register — Demo", full_en)
+        html_ar = h.render_html(report["summary"], lang="ar")
+        self.assertIn('<html lang="ar" dir="rtl">', html_ar)

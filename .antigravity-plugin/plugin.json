@@ -1,17 +1,17 @@
 {
   "name": "codebase-cleanup-audit",
   "displayName": "Codebase Cleanup & Project Audit",
-  "version": "1.5.0",
-  "description": "Reusable codebase cleanup and project audit skill. Review code, API, SQL, servers, specifications, Android DEX metrics, and W3Schools web guidelines. Carry evidence and priorities forward across revisions, and scaffold or reorganize docs on request.",
+  "version": "2.0.0",
+  "description": "Modular multi-skill audit suite by Hazem Salah & Ammar Shihattah: lean codebase cleanup (Thorough/Quick), offline API/server/SQL performance, Android DEX/R8 vitals, bilingual cumulative audit history & ProjectDocs, plus a one-command project-audit orchestrator.",
   "author": {
     "name": "Hazem Salah & Ammar Shihattah",
     "url": "https://github.com/hzmsalah/CodebaseCleanup"
   },
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Run a thorough read-only cleanup audit across this repository and group verified findings into Batches A, B, and C",
-    "Inspect the existing documentation, compare it with the implementation, and propose an organization plan in preview-only mode",
-    "Review code, API/server/SQL performance, web accessibility, and saved Android vitals against the last report and summarize prioritized fixes"
+    "Run a thorough or quick read-only cleanup audit across this repository and group verified findings into Batches A, B, and C",
+    "Compare before and after API, host, and SQL snapshots to surface per-route regressions without modifying files",
+    "Run /project-audit across code, docs, web, API performance, and saved Android vitals against the last report and summarize prioritized fixes"
   ],
   "repository": "https://github.com/hzmsalah/CodebaseCleanup",
   "homepage": "https://github.com/hzmsalah/CodebaseCleanup"

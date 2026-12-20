@@ -57,8 +57,8 @@ Synthetic example for an **existing** register with the four example IDs. Replac
 Use A, B or C for new batches. P is available for performance register IDs. Keep the cause key stable. Existing IDs always go in `checks` even for regressions. Legacy performance IDs like `B01` map to `P-01` when imported independently. In a combined workbook use its actual register IDs and linked checks. Do not infer a new ID from an old report's display order.
 
 ```sh
-python3 -B scripts/review_history.py finish --project acme-store --input "$PRIVATE_DIR/evidence.json" --preview
-python3 -B scripts/review_history.py finish --project acme-store --input "$PRIVATE_DIR/evidence.json" --excel
+python3 -B scripts/review_history.py finish --project acme-store --input "$PRIVATE_DIR/evidence.json" --lang en --preview
+python3 -B scripts/review_history.py finish --project acme-store --input "$PRIVATE_DIR/evidence.json" --lang ar --excel
 ```
 
 - Confirm that the total equals all previous IDs plus verified new findings. Review transitions, evidence, unresolved issues and the five counts before saving. When the user disallows file creation, use preview only and explain that the next session will not see a saved update.
@@ -102,8 +102,8 @@ A passing test provides evidence only for the reviewed revision.
 ### Reprint the latest saved JSON review without advancing history
 
 ```sh
-python3 -B scripts/review_history.py summary --project acme-store --format md
-python3 -B scripts/review_history.py summary --project acme-store --format html
+python3 -B scripts/review_history.py summary --project acme-store --lang en --format md
+python3 -B scripts/review_history.py summary --project acme-store --lang ar --format html
 ```
 
 Output goes to stdout. Supported formats are `md` (default), `html` and `json`.
@@ -135,10 +135,11 @@ python3 -B scripts/review_history.py start --project acme-store \
   excluded checks. Leave unverified topics pending. Each note has a maximum
   of 240 characters. A review can expose a defect. Put confirmed findings
   under `checks` or `new`, retaining the existing cause and ID.
-- For [Android](./android-vitals.md), keep the `android` array from `start`
-  unchanged and record actual version identifiers in `revision`. Omit
-  `--android-before` when no comparable prior export exists. Omit both files
-  if no current measurement is available. No network or build is initiated.
+- For Android DEX/R8 evidence (see the companion `android-vitals` skill), keep
+  the `android` array from `start` unchanged and record actual version
+  identifiers in `revision`. Omit `--android-before` when no comparable prior
+  export exists. Omit both files if no current measurement is available. No
+  network or build is initiated.
 - `finish` consumes the completed template. It never scans a supplied path.
   The detailed Markdown, short Markdown, HTML and Excel views include
   applicable sections before the final handoff. These inputs are optional

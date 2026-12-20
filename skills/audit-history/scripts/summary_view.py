@@ -1,5 +1,22 @@
-"""Offline RTL presentation of a review brief, for mobile screens and A4 printing."""
+"""Offline RTL/LTR presentation of a review brief, for mobile screens and A4 printing."""
 from html import escape
+
+STATUS_DISPLAY = {
+    "ar": {
+        "لسه موجودة": "لسه موجودة",
+        "اتصلحت جزئيًا": "اتصلحت جزئيًا",
+        "اتصلحت واتختبرت": "اتصلحت واتختبرت",
+        "مشكلة جديدة": "مشكلة جديدة",
+        "محتاجة تحقق": "محتاجة تحقق",
+    },
+    "en": {
+        "لسه موجودة": "Still Open",
+        "اتصلحت جزئيًا": "Partially Fixed",
+        "اتصلحت واتختبرت": "Fixed & Verified",
+        "مشكلة جديدة": "New Issue",
+        "محتاجة تحقق": "Needs Verification",
+    },
+}
 
 
 def _text(value):
@@ -10,33 +27,44 @@ def _refs(ids):
     return '<bdi class="refs" dir="ltr">' + ' · '.join(map(_text, ids)) + '</bdi>'
 
 
-def _overview(brief):
-    metrics = [("إجمالي البنود", brief["total"]), *brief["counts"].items()]
+def _overview(brief, *, lang="ar"):
+    en = lang == "en"
+    status_map = STATUS_DISPLAY[lang]
+    total_label = "Total Issues" if en else "إجمالي البنود"
+    metrics = [(total_label, brief["total"]),
+               *((status_map.get(k, k), v) for k, v in brief["counts"].items())]
     cards = ''.join(f'<div><b>{_text(count)}</b>{_text(title)}</div>' for title, count in metrics)
     changes = []
     if brief["transitions"]:
         transitions = " · ".join(brief["transitions"][:3])
-        more = " … والباقي في السجل" if len(brief["transitions"]) > 3 else ""
-        changes.append(f'<p><strong>تغيّر تصنيف البنود السابقة</strong> {_text(transitions)}{more}</p>')
-    for key, label in (("newly_fixed", "اتأكد إصلاحها"), ("reopened", "رجعت بعد الإصلاح"),
-                       ("new_ids", "ظهرت لأول مرة")):
+        more = (" … see full register" if en else " … والباقي في السجل") if len(brief["transitions"]) > 3 else ""
+        label = "Previous status changes" if en else "تغيّر تصنيف البنود السابقة"
+        changes.append(f'<p><strong>{label}</strong> {_text(transitions)}{more}</p>')
+    groups = (("newly_fixed", "Verified fixed"), ("reopened", "Reopened after fix"), ("new_ids", "Newly found")) if en else (
+             ("newly_fixed", "اتأكد إصلاحها"), ("reopened", "رجعت بعد الإصلاح"), ("new_ids", "ظهرت لأول مرة"))
+    for key, label in groups:
         if brief[key]:
             ids = brief[key]
-            more = " … والباقي في السجل" if len(ids) > 8 else ""
+            more = (" … see full register" if en else " … والباقي في السجل") if len(ids) > 8 else ""
             changes.append(f'<p><strong>{label} ({len(ids)})</strong> {_refs(ids[:8])}{more}</p>')
+    kicker = "Audit Brief" if en else "ملخّص المراجعة"
+    heading_suffix = "Solutions & Expected Changes" if en else "الحلول والتغييرات المتوقعة"
     return f"""
     <header>
-      <div class="meta"><strong>ملخّص المراجعة</strong><bdi dir="ltr">{_text(brief["created"][:10])}</bdi></div>
-      <h1><bdi>{_text(brief["project"])}</bdi> · الحلول والتغييرات المتوقعة</h1>
+      <div class="meta"><strong>{kicker}</strong><bdi dir="ltr">{_text(brief["created"][:10])}</bdi></div>
+      <h1><bdi>{_text(brief["project"])}</bdi> · {heading_suffix}</h1>
       <div class="scope">{_text(brief["scope"])}</div>
     </header>
     <div class="metrics">{cards}</div>
     <div class="changes">{''.join(changes)}</div>"""
 
 
-def _proposal(index, item):
-    fields = (("problem", "المشكلة"), ("solution", "الحل المقترح"),
-              ("expected", "لو اتنفّذ"), ("guard", "نتأكد إزاي؟"))
+def _proposal(index, item, *, lang="ar"):
+    en = lang == "en"
+    fields = (("problem", "Problem"), ("solution", "Proposed Fix"),
+              ("expected", "Expected Change"), ("guard", "Acceptance Check")) if en else (
+             ("problem", "المشكلة"), ("solution", "الحل المقترح"),
+             ("expected", "لو اتنفّذ"), ("guard", "نتأكد إزاي؟"))
     lines = ''.join(
         f'<div class="line {key}"><strong>{label}</strong><span>{_text(item[key])}</span></div>'
         for key, label in fields
@@ -51,25 +79,37 @@ def _proposal(index, item):
     </article>"""
 
 
-def _priorities(brief):
+def _priorities(brief, *, lang="ar"):
+    en = lang == "en"
     if not brief["plan"]:
-        return '<p class="notice">مفيش حلول مقترحة في الملخّص ده. راجع حالة كل بند في التقرير التفصيلي.</p>'
+        msg = ("No proposed fixes in this brief. Check each issue's status in the detailed report." if en
+               else "مفيش حلول مقترحة في الملخّص ده. راجع حالة كل بند في التقرير التفصيلي.")
+        return f'<p class="notice">{msg}</p>'
     blocks = []
     for first in range(0, len(brief["plan"]), 4):
-        heading = "أولويات التغيير" if not first else "باقي الأولويات"
-        caption = "التغييرات دي متوقعة لو نفّذنا الحلول المقترحة."
+        if en:
+            heading = "Priority Fixes" if not first else "Additional Priorities"
+            caption = "Expected changes if the proposed fixes are implemented."
+        else:
+            heading = "أولويات التغيير" if not first else "باقي الأولويات"
+            caption = "التغييرات دي متوقعة لو نفّذنا الحلول المقترحة."
         blocks.append(f'<section><div class="heading"><h2>{heading}</h2><p>{caption}</p></div>')
         for index, item in enumerate(brief["plan"][first:first + 4], first + 1):
-            blocks.append(_proposal(index, item))
+            blocks.append(_proposal(index, item, lang=lang))
         blocks.append('</section>')
     return ''.join(blocks)
 
 
-def _verification(brief):
+def _verification(brief, *, lang="ar"):
+    en = lang == "en"
     result = []
     if brief["unlisted"]:
-        result.append(f'<p class="notice">بنود مفتوحة تانية في التقرير التفصيلي &nbsp; <b>{_text(brief["unlisted"])}</b></p>')
-    sections = [("web", "مراجعة الويب وSQL · W3Schools"),
+        msg = ("Additional open issues in the detailed report" if en else "بنود مفتوحة تانية في التقرير التفصيلي")
+        result.append(f'<p class="notice">{msg} &nbsp; <b>{_text(brief["unlisted"])}</b></p>')
+    sections = [("web", "Web & SQL Review · W3Schools"),
+                ("android", "Android Code Optimization & DEX"),
+                ("documentation", "Project Documentation")] if en else [
+                ("web", "مراجعة الويب وSQL · W3Schools"),
                 ("android", "تحسين كود Android وملفات DEX"),
                 ("documentation", "توثيق المشروع")]
     if any(brief.get(key) for key, _ in sections):
@@ -81,7 +121,8 @@ def _verification(brief):
                 result.append('</section>')
         result.append('</div>')
     if brief["verify"]:
-        result.append('<aside><h2>أهم البنود اللي محتاجة تحقّق</h2>')
+        heading = "Top Items Needing Verification" if en else "أهم البنود اللي محتاجة تحقّق"
+        result.append(f'<aside><h2>{heading}</h2>')
         for row in brief["verify"]:
             result.append(f'<div class="check"><strong>{_text(row["title"])}</strong> '
                           f'{_refs([row["id"]])}<p>{_text(row["check"])}</p></div>')
@@ -89,26 +130,35 @@ def _verification(brief):
     return ''.join(result)
 
 
-def render_html(brief: dict) -> str:
+def render_html(brief: dict, *, lang: str = "ar") -> str:
     """Render plain report strings without scripts, resources or active links."""
+    if lang not in ("ar", "en"):
+        raise ValueError("Unsupported language")
+    en = lang == "en"
     source = ""
     if brief.get("baseline"):
-        source = f'<div>التقرير السابق &nbsp; <bdi dir="ltr">{_text(brief["baseline"])}</bdi></div>'
+        prev_label = "Previous report" if en else "التقرير السابق"
+        source = f'<div>{prev_label} &nbsp; <bdi dir="ltr">{_text(brief["baseline"])}</bdi></div>'
+    title_prefix = "Audit Brief" if en else "ملخّص المراجعة"
+    footer_note = ("Test status applies to the reviewed revision only. Release requires separate approval." if en
+                   else "حالة الاختبار تخص النسخة المراجعة. النشر محتاج تأكيد مستقل.")
+    rev_label = "Reviewed revision" if en else "النسخة المراجَعة"
+    direction = "ltr" if en else "rtl"
     return f"""<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="{lang}" dir="{direction}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>ملخّص المراجعة | {_text(brief["project"])}</title>
+<title>{title_prefix} | {_text(brief["project"])}</title>
 <style>{_CSS}</style>
 </head>
 <body>
 <main>
-{_overview(brief)}
-{_priorities(brief)}
-{_verification(brief)}
-<footer><div>حالة الاختبار تخص النسخة المراجعة. النشر محتاج تأكيد مستقل.</div><div>النسخة المراجَعة &nbsp; <bdi dir="ltr">{_text(brief["revision"])}</bdi></div>{source}</footer>
+{_overview(brief, lang=lang)}
+{_priorities(brief, lang=lang)}
+{_verification(brief, lang=lang)}
+<footer><div>{footer_note}</div><div>{rev_label} &nbsp; <bdi dir="ltr">{_text(brief["revision"])}</bdi></div>{source}</footer>
 </main>
 </body>
 </html>
@@ -118,7 +168,7 @@ def render_html(brief: dict) -> str:
 _CSS = """
 @page {size:A4; margin:9mm 10mm}
 * {box-sizing:border-box}
-body {margin:0;background:#f2f5f2;color:#183d35;font:15px/1.67 'Noto Sans Arabic',Tahoma,Arial,sans-serif;
+body {margin:0;background:#f2f5f2;color:#183d35;font:15px/1.67 'Noto Sans Arabic',system-ui,-apple-system,Tahoma,Arial,sans-serif;
       overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 main {margin:auto;max-width:975px;padding:26px}
 p,h1,h2,h3 {margin:0}
@@ -148,10 +198,10 @@ article {background:white;padding:1em 1.18em;border:1px solid #cddfd5;border-rad
 .lead {padding-bottom:.45em;margin-bottom:.45em;border-bottom:1px solid #deebe4;break-after:avoid}
 h3 {font-size:1.1em;line-height:1.65}
 h3 bdi {display:inline-block;padding:.1em .45em;border-radius:.45em;
-        margin-inline:0 .65em;margin-left:.65em;margin-right:0;
+        margin-inline-end:.65em;
         background:#14624e;color:white;font:700 .88em/1.55 Arial,sans-serif}
 .refs {font:500 .8em/1.6 'DejaVu Sans Mono',monospace;color:#526c63}
-.line {display:grid;grid-template-columns:7.35em minmax(0,1fr);gap:.4em;padding:.26em .46em}
+.line {display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:.4em;padding:.26em .46em}
 .line strong {color:#43665d}
 .expected {background:#eaf5ed;color:#0a4c39;border-radius:5px}
 .expected strong {color:#076044}

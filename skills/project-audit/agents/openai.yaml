@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Audit Orchestrator"
+  short_description: "Unified review across code, API/SQL, Android, ProjectDocs, and history"
+  default_prompt: "Use $project-audit to review this project against its last report across code, performance, web, docs, and Android, and summarize prioritized fixes without editing files."

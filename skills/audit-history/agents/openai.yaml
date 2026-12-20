@@ -1,0 +1,4 @@
+interface:
+  display_name: "Audit History & ProjectDocs"
+  short_description: "Cross-revision audit register, bilingual HTML/MD/Excel briefs, and ProjectDocs"
+  default_prompt: "Use $audit-history to load the prior audit register, reconcile current evidence, and generate a bilingual decision brief outside Git."

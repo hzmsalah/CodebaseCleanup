@@ -3,7 +3,7 @@ import { lstatSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export function bundledFile(path) {
-  return /(?:^|\/)(?:(?:\.agents|\.claude|\.codex|\.cursor)\/skills|skills)\/codebase-cleanup-audit(?:\/|$)/.test(path);
+  return /(?:^|\/)(?:(?:\.agents|\.claude|\.codex|\.cursor)\/skills|skills)\/(?:codebase-cleanup-audit|api-server-performance|android-vitals|audit-history|project-audit)(?:\/|$)/.test(path);
 }
 
 export function localPath(root, path) {

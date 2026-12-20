@@ -100,10 +100,10 @@ Choose how you want to proceed (no files have been modified yet):
 
 ## Optional performance section
 
-Give UTC windows, release boundary, scope, traffic and missing evidence first.
-Attach the [performance comparison](./api-server-performance.md) when available.
-List the worst individual regressions alongside improvements. Keep layer-specific
-denominators, coverage and the meaning of each unit visible.
+When pairing with `api-server-performance`, give UTC windows, release boundary,
+scope, traffic, and missing evidence first. Attach the before/after comparison
+when available. List the worst individual regressions alongside improvements.
+Keep layer-specific denominators, coverage, and unit meanings visible.
 
 | ID | Evidence and location | Before | After | User impact | Confidence and counterevidence | Proposed fix | Validation and rollback |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -111,19 +111,13 @@ denominators, coverage and the meaning of each unit visible.
 Separate unknowns, next measurements and out-of-scope operations. An empty
 telemetry export is insufficient to mark a service healthy.
 
-## Separate brief after the detailed reports
+## Optional Cross-Cutting & Brief Sections (When Orchestrated via `project-audit`)
 
-Use the [final brief](./review-history.md#3-final-brief) in every mode before
-any approval request. Show the five counts and key status changes. Present a
-short prioritized table with issue IDs, affected people and current problem,
-proposed solution, expected change, and a concrete acceptance check. Call out
-any side effects and separate pending measurements. Link the printable brief
-and close with the most important takeaway in chat.
-
-## Cross-cutting evidence
-
-Before the final brief show [ProjectDocs](./project-spec.md) coverage by
-scope, any evidence-backed guide corrections and unknowns. When applicable
-include [Android vitals](./android-vitals.md) observations and
-[web and SQL checks](./web-guidance.md) with recorded coverage. Keep raw
-measurements and heuristic suggestions separate from confirmed issue counts.
+- **Web & SQL coverage:** When [web-guidance.md](./web-guidance.md) is active,
+  record topic coverage separately from confirmed issue counts.
+- **Performance, Android, ProjectDocs & Final Brief:** When running via
+  `project-audit` or alongside `audit-history`, include ProjectDocs scope
+  coverage, `android-vitals` observations, and the prioritized decision brief
+  (five status counts, status changes, solutions, expected changes, and
+  acceptance checks) before the approval gate. Keep raw measurements and
+  heuristic suggestions separate from confirmed issue counts.

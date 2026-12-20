@@ -1,4 +1,4 @@
 interface:
-  display_name: "Project Audit"
-  short_description: "Review code, performance, docs and changes over time"
-  default_prompt: "Use $codebase-cleanup-audit to review this project, compare the last report and summarize fixes and expected changes without editing files."
+  display_name: "Codebase Cleanup Audit"
+  short_description: "Read-only code/web cleanup audit with falsification gate and Batches A/B/C"
+  default_prompt: "Use $codebase-cleanup-audit to run a read-only cleanup audit and group verified findings into Batches A, B, and C without editing files."

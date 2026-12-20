@@ -15,7 +15,7 @@ import sys
 import tempfile
 import unicodedata
 
-from android_vitals import read_vitals, validate_vitals, describe_vitals, validate_target
+from android_vitals import compare_vitals, read_vitals, validate_vitals, validate_target
 from project_docs import describe_docs, inspect_docs, validate_docs
 from summary_view import render_html
 
@@ -27,6 +27,16 @@ FIXED = "اتصلحت واتختبرت"
 NEW = "مشكلة جديدة"
 UNKNOWN = "محتاجة تحقق"
 STATES = (OPEN, PARTIAL, FIXED, NEW, UNKNOWN)
+STATUS_DISPLAY = {
+    "ar": {state: state for state in STATES},
+    "en": {
+        OPEN: "Still Open",
+        PARTIAL: "Partially Fixed",
+        FIXED: "Fixed & Verified",
+        NEW: "New Issue",
+        UNKNOWN: "Needs Verification",
+    },
+}
 SCHEMA = "cleanup-history/1"
 MAX_SIZE = 32 * 1024 * 1024
 FIELDS = ("area", "title", "impact", "fix", "check")
@@ -187,21 +197,27 @@ def digest(report):
 
 WEB = {"html": "HTML والنماذج", "css": "CSS", "mobile": "الموبايل واتجاه الصفحة",
        "accessibility": "إتاحة الاستخدام", "javascript": "JavaScript والأداء", "sql": "استعلامات SQL"}
+WEB_EN = {"html": "HTML & Forms", "css": "CSS", "mobile": "Mobile & Page Direction",
+          "accessibility": "Accessibility", "javascript": "JavaScript & Performance", "sql": "SQL Queries"}
 COVERAGE = {"pending": "محتاج فحص", "reviewed": "اتراجع", "outside": "خارج النطاق"}
+COVERAGE_EN = {"pending": "Needs Check", "reviewed": "Reviewed", "outside": "Out of Scope"}
 
 
-def web_lines(web):
+def web_lines(web, *, lang="ar"):
+    expect(lang in ("ar", "en"), "Unsupported language")
     if web == {}:
         return []
     expect(isinstance(web, dict) and web.keys() == WEB.keys(), "Keep all six web topics")
+    topic_map = WEB_EN if lang == "en" else WEB
+    cov_map = COVERAGE_EN if lang == "en" else COVERAGE
     notes = []
-    for topic, label in WEB.items():
+    for topic, label in topic_map.items():
         row = web[topic]
         shape(row, ("coverage", "note"))
         status, note = field(row, "coverage"), field(row, "note", optional=True)
         expect(status in COVERAGE and len(note) <= 240 and (status == "pending" or usable(note)),
                "Give concise evidence for reviewed topics and reasons for exclusions")
-        notes.append(f"{label} · {COVERAGE[status]}" + (" — " + " ".join(note.split()) if note else ""))
+        notes.append(f"{label} · {cov_map[status]}" + (" — " + " ".join(note.split()) if note else ""))
     return notes
 
 
@@ -261,7 +277,8 @@ def update(row, check, revision):
     return result
 
 
-def reconcile(base, delta, now):
+def reconcile(base, delta, now, *, lang="ar"):
+    expect(lang in ("ar", "en"), "Unsupported language")
     shape(delta, template(base))
     expect(delta.get("project") == base["project"] and delta.get("base_sha256") == base["base_sha256"],
            "Wrong project or stale review. Reload the latest history and reconcile again.")
@@ -298,7 +315,7 @@ def reconcile(base, delta, now):
     report["documentation"] = validate_docs(delta.get("documentation", []))
     report["android"] = validate_android(delta.get("android", []))
     report["android_target"] = delta.get("android_target")
-    report["summary"] = build_summary(report, delta.get("plan"))
+    report["summary"] = build_summary(report, delta.get("plan"), lang=lang)
     report["digest"] = digest(report)
     expect(len(dumps(report).encode()) <= MAX_SIZE, "Snapshot too large to reload")
     return report
@@ -325,34 +342,17 @@ def validate_android(items):
     return items
 
 
-def android_lines(items, target=None):
-    if not validate_android(items):
-        expect(target is None, "An Android target requires an analysis")
-        return []
-    current = items[-1]
-    lines = describe_vitals(current, target=target)
-    if len(items) == 2:
-        previous = items[0]
-        lines.append("التحليل السابق — " + describe_vitals(previous)[1])
-        changes = []
-        for key, title in (("optimization", "التحسين"), ("shrinking", "تقليص الكود"),
-                           ("obfuscation", "إخفاء الأسماء")):
-            a, b = previous[key], current[key]
-            if a is None or b is None or previous["source"] != current["source"]:
-                continue
-            else:
-                changes.append(f"{title} من {a:.2%} إلى {b:.2%} ({(b-a)*100:+.2f} نقطة)")
-        if changes:
-            lines.append("مقارنة بالتحليل السابق — " + "، ".join(changes) + ".")
-        else:
-            lines.append("فرق النسب غير قابل للمقارنة بسبب اختلاف طريقة القياس أو نقص البيانات.")
-        if previous["dex_bytes"] and current["dex_bytes"]:
-            lines.append(f'حجم DEX قبل الضغط من {previous["dex_bytes"]:,} إلى {current["dex_bytes"]:,} بايت.')
-    return lines
+def android_lines(items, target=None, *, lang="ar"):
+    expect(lang in ("ar", "en"), "Unsupported language")
+    validate_android(items)
+    return compare_vitals(items, target=target, lang=lang)
 
 
-def build_summary(report, plan=None):
+def build_summary(report, plan=None, *, lang="ar"):
     """One source for the printable report, spreadsheet and chat handoff."""
+    expect(lang in ("ar", "en"), "Unsupported language")
+    en = lang == "en"
+    status_map = STATUS_DISPLAY[lang]
     rows = report["issues"]
     active = {r["id"]: r for r in rows if r["status"] in (OPEN, PARTIAL, NEW)}
     by_key = {r["key"]: r["id"] for r in active.values()}
@@ -361,8 +361,12 @@ def build_summary(report, plan=None):
     fixed = [r["id"] for r in rows if r["status"] == FIXED and r["previous"] != FIXED]
     changes = Counter((r["previous"], r["status"]) for r in rows
                       if r["previous"] and r["previous"] != r["status"])
-    transitions = [f'{n} من «{old}» إلى «{current}»'
-                   for (old, current), n in changes.most_common()]
+    if en:
+        transitions = [f'{n} from "{status_map.get(old, old)}" to "{status_map.get(current, current)}"'
+                       for (old, current), n in changes.most_common()]
+    else:
+        transitions = [f'{n} من «{old}» إلى «{current}»'
+                       for (old, current), n in changes.most_common()]
     groups, covered = [], set()
     if plan is None:
         plan = []
@@ -394,10 +398,10 @@ def build_summary(report, plan=None):
         for r in sorted(active.values(), key=priority)[:5]:
             problem = r["title"]
             if r["status"] == PARTIAL:
-                problem += " · المتبقي — " + r["remaining"]
+                problem += (" · Remaining — " if en else " · المتبقي — ") + r["remaining"]
             groups.append(dict(ids=[r["id"]], title=r["area"], problem=problem,
                                solution=r["fix"],
-                               expected="الهدف تفادي الأثر ده — " + r["impact"],
+                               expected=("Target outcome: avoid " if en else "الهدف تفادي الأثر ده — ") + r["impact"],
                                guard=r["check"]))
             covered.add(r["id"])
     pending = [r for r in rows if r["status"] == UNKNOWN]
@@ -406,15 +410,66 @@ def build_summary(report, plan=None):
                 created=report["created"], baseline=report["baseline"], total=len(rows),
                 counts=counts(rows), new_ids=[r["id"] for r in rows if r["status"] == NEW],
                 reopened=reopened, newly_fixed=fixed, unlisted=len(active) - len(covered),
-                documentation=describe_docs(report.get("documentation", [])),
-                web=web_lines(report.get("web", {})),
-                android=android_lines(report.get("android", []), report.get("android_target")),
+                documentation=describe_docs(report.get("documentation", []), lang=lang),
+                web=web_lines(report.get("web", {}), lang=lang),
+                android=android_lines(report.get("android", []), report.get("android_target"), lang=lang),
                 authored=bool(plan), plan=groups, transitions=transitions,
                 verify=[dict(id=r["id"], title=r["area"], check=r["check"])
                         for r in pending[:3]])
 
 
-def summary_markdown(brief):
+def summary_markdown(brief, *, lang="ar"):
+    expect(lang in ("ar", "en"), "Unsupported language")
+    en = lang == "en"
+    status_map = STATUS_DISPLAY[lang]
+    if en:
+        lines = [f"# Audit Brief — {md(brief['project'])}", "",
+                 f"**{md(brief['revision'])}** · {md(brief['created'][:10])} UTC",
+                 "", md(brief["scope"]), "", "## Audit Summary", "",
+                 "| " + " | ".join(status_map[s] for s in STATES) + " | Total |",
+                 "| " + " | ".join(["---:"] * (len(STATES) + 1)) + " |",
+                 "| " + " | ".join(str(brief["counts"][s]) for s in STATES) + f" | {brief['total']} |", ""]
+        lines.append("Compared against " + md(brief["baseline"]) if brief["baseline"]
+                     else "First recorded audit for this project.")
+        if brief["transitions"]:
+            lines.extend(["", "**Previous status changes**", ""])
+            lines.extend("- " + change for change in brief["transitions"])
+        for key, label in (("new_ids", "Newly found"), ("reopened", "Reopened after fix"),
+                           ("newly_fixed", "Verified fixed")):
+            ids = brief[key]
+            if ids:
+                lines.append(f"- **{label}** ({len(ids)}): " + ", ".join(ids[:8]) +
+                             (" … see full register" if len(ids) > 8 else ""))
+        lines.extend(["", "Test status applies to the reviewed revision only. Release requires separate approval."])
+        if brief["plan"]:
+            lines.extend(["", "## Prioritized Fixes & Expected Changes", ""])
+            for i, row in enumerate(brief["plan"], 1):
+                lines.extend([f"### {i}. {md(row['title'])} · " + ", ".join(row["ids"]), "",
+                              md(row["problem"]), "",
+                              "- **Proposed Fix** — " + md(row["solution"]),
+                              "- **Expected Change** — " + md(row["expected"]),
+                              "- **Acceptance Check** — " + md(row["guard"]), ""])
+            if brief["unlisted"]:
+                lines.append(f"{brief['unlisted']} additional open issue(s) remain in the detailed report.")
+        else:
+            lines.extend(["", "No confirmed open issues require proposed fixes within this review scope."])
+        if brief.get("web"):
+            lines.extend(["", "## Web & SQL Review · W3Schools", ""])
+            lines.extend("- " + md(note) for note in brief["web"])
+        if brief.get("android"):
+            lines.extend(["", "## Android Code Optimization & DEX", ""])
+            lines.extend("- " + md(note) for note in brief["android"])
+        if brief.get("documentation"):
+            lines.extend(["", "## Project Documentation", ""])
+            lines.extend("- " + md(note) for note in brief["documentation"])
+        if brief["verify"]:
+            lines.extend(["", "## Remaining Verification Checks", ""])
+            for r in brief["verify"]:
+                lines.append(f"- **{r['id']} · {md(r['title'])}** — {md(r['check'])}")
+            if brief["counts"][UNKNOWN] > len(brief["verify"]):
+                lines.append("See the detailed register for all remaining verification checks.")
+        return "\n".join(lines) + "\n"
+
     lines = [f"# ملخص مراجعة {md(brief['project'])}", "",
              f"**{md(brief['revision'])}** · {md(brief['created'][:10])} UTC",
              "", md(brief["scope"]), "", "## نتيجة المراجعة", "",
@@ -465,10 +520,53 @@ def summary_markdown(brief):
     return "\n".join(lines) + "\n"
 
 
-def markdown(report):
+def markdown(report, *, lang="ar"):
+    expect(lang in ("ar", "en"), "Unsupported language")
+    en = lang == "en"
+    status_map = STATUS_DISPLAY[lang]
+    if en:
+        lines = [f"# Audit Register — {md(report['project'])}", "",
+                 f"Reviewed revision **{md(report['revision'])}** · {md(report['scope'])}",
+                 f"\nPrevious baseline `{report['baseline'] or '—'}` · {report['created']}", "",
+                 f"Total tracked issues: **{len(report['issues'])}**. Unverified items remain in Needs Verification.",
+                 "", "| Status | Count |", "| --- | ---: |"]
+        lines.extend(f"| {status_map.get(s, s)} | {n} |" for s, n in report["counts"].items())
+        lines += ["", "| ID | Issue | Previous | Current | Reason | Last Verified Status | Verified Revision |",
+                  "| --- | --- | --- | --- | --- | --- | --- |"]
+        for r in report["issues"]:
+            vals = [status_map.get(r.get(k, ""), r.get(k, "")) if k in ("previous", "status", "last_status") else r.get(k, "")
+                    for k in ("id", "title", "previous", "status", "reason", "last_status", "last_verified")]
+            lines.append("| " + " | ".join(md(v) for v in vals) + " |")
+        if report.get("web"):
+            lines.extend(["", "## Web & SQL Review · W3Schools", ""])
+            lines.extend("- " + md(note) for note in web_lines(report["web"], lang="en"))
+            lines.extend(["", "Coverage records reviewed topics; confirmed defects carry their own IDs and states in the register."])
+        if report.get("android"):
+            lines.extend(["", "## Android Code Optimization & DEX", ""])
+            lines.extend("- " + md(note) for note in android_lines(report["android"], report.get("android_target"), lang="en"))
+            lines.extend(["", "[Android vitals](https://developer.android.com/topic/performance/vitals/code-optimization)"])
+        if report.get("documentation"):
+            lines.extend(["", "## Project Documentation & Specification Check", ""])
+            lines.extend("- " + md(note) for note in describe_docs(report["documentation"], lang="en"))
+            lines.extend(["", "Inventory buckets are heuristic; confirmed code-vs-doc mismatches are logged with evidence in the register."])
+        lines += ["", "## Issue Details"]
+        for r in report["issues"]:
+            lines += ["", f"### {r['id']} · {md(r['area'])} · {md(r['title'])}", ""]
+            if r["status"] == UNKNOWN and r.get("last_verified"):
+                for k, title in (("last_evidence", "Last verified evidence"), ("last_test", "Last verified test"),
+                                 ("last_remaining", "Remaining at last check")):
+                    if r.get(k):
+                        lines.append(f"- **{title}** — {md(r[k])}")
+            for k, title in (("evidence", "Current evidence"), ("test", "Test result"), ("remaining", "Remaining"),
+                             ("impact", "Impact"), ("fix", "Proposed fix"), ("check", "Acceptance check"),
+                             ("extra", "Related details"), ("source_refs", "Original report refs")):
+                if r.get(k):
+                    lines.append(f"- **{title}** — {md(r[k])}")
+        return "\n".join(lines) + "\n"
+
     lines = [f"# متابعة مراجعة {md(report['project'])}", "",
              f"النسخة المراجعة **{md(report['revision'])}** · {md(report['scope'])}",
-             f"\nالسجل السابق \x60{report['baseline'] or '—'}\x60 · {report['created']}", "",
+             f"\nالسجل السابق `{report['baseline'] or '—'}` · {report['created']}", "",
              f"إجمالي البنود **{len(report['issues'])}**. أي بند من غير دليل حالي يفضل محتاج تحقق.",
              "", "| الحالة | العدد |", "| --- | ---: |"]
     lines.extend(f"| {s} | {n} |" for s, n in report["counts"].items())
@@ -479,15 +577,15 @@ def markdown(report):
                      ("id", "title", "previous", "status", "reason", "last_status", "last_verified")) + " |")
     if report.get("web"):
         lines.extend(["", "## مراجعة الويب وSQL · W3Schools", ""])
-        lines.extend("- " + md(note) for note in web_lines(report["web"]))
+        lines.extend("- " + md(note) for note in web_lines(report["web"], lang="ar"))
         lines.extend(["", "التغطية بتوضح إيه اللي اتراجع. البنود المؤكدة ليها أرقامها وحالاتها في السجل."])
     if report.get("android"):
         lines.extend(["", "## تحسين كود Android وملفات DEX", ""])
-        lines.extend("- " + md(note) for note in android_lines(report["android"], report.get("android_target")))
+        lines.extend("- " + md(note) for note in android_lines(report["android"], report.get("android_target"), lang="ar"))
         lines.extend(["", "[Android vitals](https://developer.android.com/topic/performance/vitals/code-optimization)"])
     if report.get("documentation"):
         lines.extend(["", "## توثيق المشروع ومراجعة المواصفات", ""])
-        lines.extend("- " + md(note) for note in describe_docs(report["documentation"]))
+        lines.extend("- " + md(note) for note in describe_docs(report["documentation"], lang="ar"))
         lines.extend(["", "تصنيف الملفات تقديري. أي اختلاف مؤكّد مع الكود يتسجّل بدليله ورقمه في المتابعة."])
     lines += ["", "## تفاصيل كل بند"]
     for r in report["issues"]:
@@ -505,7 +603,8 @@ def markdown(report):
     return "\n".join(lines) + "\n"
 
 
-def publish(folder, report, excel=False):
+def publish(folder, report, excel=False, *, lang="ar"):
+    expect(lang in ("ar", "en"), "Unsupported language")
     # Competing runs must not overwrite each other or advance a stale baseline.
     folder = folder.resolve()
     for parent in (folder, *folder.parents):
@@ -524,15 +623,15 @@ def publish(folder, report, excel=False):
             expect(stem + ".json" > latest["baseline"], "Clock precedes latest report")
         with tempfile.TemporaryDirectory(dir=folder) as work:
             dest = Path(work)
-            (dest / (stem + ".md")).write_text(markdown(report), encoding="utf-8")
+            (dest / (stem + ".md")).write_text(markdown(report, lang=lang), encoding="utf-8")
             if excel:
                 from history_excel import write_excel
-                write_excel(report, dest / (stem + ".xlsx"))
+                write_excel(report, dest / (stem + ".xlsx"), lang=lang)
             (dest / (stem + ".json")).write_text(dumps(report), encoding="utf-8")
             short = stem.replace("-Audit-History-", "-Audit-Summary-")
             brief = report["summary"]
-            (dest / (short + ".md")).write_text(summary_markdown(brief), encoding="utf-8")
-            (dest / (short + ".html")).write_text(render_html(brief), encoding="utf-8")
+            (dest / (short + ".md")).write_text(summary_markdown(brief, lang=lang), encoding="utf-8")
+            (dest / (short + ".html")).write_text(render_html(brief, lang=lang), encoding="utf-8")
             # Publish JSON last. A failed export never replaces the previous report.
             for path in sorted(dest.iterdir(), key=lambda p: (p.suffix == ".json", p.name)):
                 path.chmod(0o600)
@@ -548,8 +647,9 @@ def publish(folder, report, excel=False):
     return [str(p) for p in written]
 
 
-def saved_summary(directory, base, proposal=None):
+def saved_summary(directory, base, proposal=None, *, lang="ar"):
     """Re-render a validated snapshot without creating a new review."""
+    expect(lang in ("ar", "en"), "Unsupported language")
     expect(base["baseline"].endswith(".json"), "A saved JSON review is required")
     raw = read_bytes(directory / base["baseline"])
     expect(hashlib.sha256(raw).hexdigest() == base["base_sha256"], "Snapshot changed during read")
@@ -563,7 +663,7 @@ def saved_summary(directory, base, proposal=None):
     else:
         saved = report.get("summary", {})
         plan = saved.get("plan") if saved.get("authored") else None
-    return build_summary(report, plan)
+    return build_summary(report, plan, lang=lang)
 
 
 def main():
@@ -580,6 +680,8 @@ def main():
     parser.add_argument("--repo", action="append", default=[], metavar="Label=DIR",
                         help="start only, include read-only ProjectDocs counts for this directory (repeatable)")
     parser.add_argument("--format", choices=["md", "html", "json"], help="summary output to stdout")
+    parser.add_argument("--lang", choices=["ar", "en"], default="ar",
+                        help="Output language for finish/summary reports (ar or en; default: ar)")
     parser.add_argument("--project", required=True, help="Stable project slug shared by all audit modes")
     parser.add_argument("--reports", type=Path, default=default_dir(), help="Private reports directory")
     parser.add_argument("--input", type=Path, help="Evidence delta JSON from this audit")
@@ -597,8 +699,12 @@ def main():
         if args.action == "summary":
             expect(not (args.excel or args.preview), "summary only prints a saved review to stdout")
             plan = parse(read_bytes(args.input)) if args.input else None
-            brief = saved_summary(directory, base, plan)
-            formatter = {"md": summary_markdown, "html": render_html, "json": dumps}
+            brief = saved_summary(directory, base, plan, lang=args.lang)
+            formatter = {
+                "md": lambda b: summary_markdown(b, lang=args.lang),
+                "html": lambda b: render_html(b, lang=args.lang),
+                "json": dumps,
+            }
             print(formatter[args.format or "md"](brief), end="")
             return
         expect(not args.format, "--format applies only to summary")
@@ -610,11 +716,11 @@ def main():
             output = dict(base, template=delta, reports=str(directory))
         else:
             expect(args.input and not (args.preview and args.excel), "Provide --input. Excel requires saving.")
-            report = reconcile(base, parse(read_bytes(args.input)), datetime.now(timezone.utc))
+            report = reconcile(base, parse(read_bytes(args.input)), datetime.now(timezone.utc), lang=args.lang)
             if args.preview:
                 output = report
             else:
-                files = publish(directory, report, args.excel)
+                files = publish(directory, report, args.excel, lang=args.lang)
                 output = dict(files=files, baseline=report["baseline"], counts=report["counts"],
                               total=len(report["issues"]), summary=report["summary"])
         print(dumps(output), end="")

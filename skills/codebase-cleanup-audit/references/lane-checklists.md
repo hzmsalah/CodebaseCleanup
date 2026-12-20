@@ -156,17 +156,14 @@ or unused, verify it is **not** consumed via:
    email/print templates, CI workflows, Dockerfiles, `Makefile`, docs scripts,
    or test fixtures/helpers.
 
-## API and server performance
+## Optional Companion Skills
 
-Use [the performance lane](./api-server-performance.md) for API latency, server
-pressure or release comparisons. Recheck hot handlers, database round trips,
-retry behavior, background work and client call patterns against telemetry.
-Separate measured symptoms, verified causes and outstanding hypotheses.
-
-## Documentation, Android and web checks
-
-Include [ProjectDocs](./project-spec.md) for source scopes. Match guides to
-observed workflows, preserve ownership and identify documentation changes.
-Use [W3Schools checks](./web-guidance.md) for lanes A–D when web or SQL
-applies. Include [Android vitals](./android-vitals.md) in lane E when reviewing
-Android or cross-platform mobile. Preserve the same falsification rules.
+- **Web & SQL:** When auditing websites, dashboards, or SQL layers, also apply
+  [web-guidance.md](./web-guidance.md) (HTML semantics, keyboard/focus,
+  contrast, responsive RTL/LTR, JS/DOM performance, and parameterized SQL).
+- **API & Server Performance:** Pair with `api-server-performance` for latency
+  regressions, 5xx spikes, host pressure, or before/after telemetry comparisons.
+- **Android Vitals, ProjectDocs & Cumulative History:** Pair with
+  `android-vitals` and `audit-history` — or invoke `/project-audit` to run all
+  applicable lanes in one unified workflow while preserving the same
+  falsification rules.

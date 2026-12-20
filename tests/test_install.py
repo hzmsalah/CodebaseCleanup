@@ -15,7 +15,7 @@ class InstallTest(unittest.TestCase):
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
-        self.home = Path(work.name) / "home directory"
+        self.home = Path(work.name).resolve() / "home directory"
         self.home.mkdir()
         self.env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
                         XDG_STATE_HOME=str(self.home / "state"))

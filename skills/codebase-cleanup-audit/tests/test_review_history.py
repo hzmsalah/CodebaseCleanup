@@ -132,7 +132,7 @@ class History(unittest.TestCase):
             h.load(self.folder, "Demo")
         report = self.run_review()
         report["issues"][0]["title"] = "edited"
-        path.write_text(h.dumps(report))
+        path.write_text(h.dumps(report), encoding="utf-8")
         with self.assertRaises(ValueError):
             h.load(self.folder, "Demo")
         path.unlink()
@@ -173,7 +173,7 @@ class History(unittest.TestCase):
         start = json.loads(subprocess.check_output(cmd + ["start"] + opts))
         changes = dict(start["template"], revision="v1", scope="full", new=[finding(1)])
         path = self.temp / "changes.json"
-        path.write_text(h.dumps(changes))
+        path.write_text(h.dumps(changes), encoding="utf-8")
         end = cmd + ["finish"] + opts + ["--input", str(path)]
         preview = json.loads(subprocess.check_output(end + ["--preview"]))
         self.assertFalse(self.folder.exists())

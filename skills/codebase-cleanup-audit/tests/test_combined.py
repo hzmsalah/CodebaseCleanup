@@ -71,7 +71,7 @@ class Combined(unittest.TestCase):
         delta.update(scope="web", revision="a2")
         delta["web"]["html"] = dict(coverage="reviewed", note="<button> demo.html line 10")
         evidence = self.root / "evidence"
-        evidence.write_text(h.dumps(delta))
+        evidence.write_text(h.dumps(delta), encoding="utf-8")
         preview = json.loads(self.cli("finish", "--preview", "--input", evidence))
         self.assertFalse(self.reports.exists())
         self.assertEqual(sum(preview["counts"].values()), 0)
@@ -82,7 +82,7 @@ class Combined(unittest.TestCase):
         self.assertEqual(saved["total"], 0)
         for file in sorted(self.reports.iterdir()):
             if file.suffix in (".md", ".html"):
-                content = file.read_text()
+                content = file.read_text(encoding="utf-8")
                 for value in ("W3Schools", "84.00%", "Staff", "Web", "&lt;button&gt;"):
                     self.assertIn(value, content)
                 self.assertNotIn("<button>", content)
@@ -105,7 +105,7 @@ class Combined(unittest.TestCase):
         delta = dict(start["template"], scope="Mobile", revision="a3")
         self.assertEqual(delta["android_target"], 80)
         evidence = self.root / "evidence"
-        evidence.write_text(h.dumps(delta))
+        evidence.write_text(h.dumps(delta), encoding="utf-8")
         preview = json.loads(self.cli("finish", "--preview", "--input", evidence))
         self.assertIn("ما اتحققش", preview["summary"]["android"][3])
         saved = json.loads(self.cli("finish", "--input", evidence))

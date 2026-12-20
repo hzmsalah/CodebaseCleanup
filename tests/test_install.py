@@ -42,7 +42,7 @@ class InstallTest(unittest.TestCase):
         marker = self.dest / "SKILL.md"
         marker.write_text("my changes", encoding="utf-8")
         self.install(success=False)
-        self.assertEqual(marker.read_text(), "my changes")
+        self.assertEqual(marker.read_text(encoding="utf-8"), "my changes")
 
     def test_single_project_install(self):
         repo = self.home / "app"

@@ -14,7 +14,7 @@ compatibility: >-
   Requires Python 3.10+ (standard library; optional openpyxl for Excel export)
   and Node.js 20+ for ProjectDocs inspection/scaffolding.
 metadata:
-  author: Hazem Salah & Ammar Shihattah
+  author: "Hazem Salah (@hzmsalah) & Ammar Shihattah (@ammar-shihatah)"
   version: "2.0.0"
 ---
 

@@ -1,6 +1,6 @@
 # Codebase Cleanup & Project Audit Suite (`v2.0.0`)
 
-A modular, evidence-backed **multi-skill audit suite** co-authored by **Hazem Salah** and **Ammar Shihattah** (combining [CodebaseCleanup](https://github.com/hzmsalah/CodebaseCleanup) and [ProjectDocs](https://github.com/hzmsalah/ProjectDocs)).
+A modular, evidence-backed **multi-skill audit suite** co-authored by **[Hazem Salah](https://github.com/hzmsalah)** and **[Ammar Shihattah](https://github.com/ammar-shihatah)** (combining [CodebaseCleanup](https://github.com/hzmsalah/CodebaseCleanup) and [ProjectDocs](https://github.com/hzmsalah/ProjectDocs)).
 
 Install **one lean skill** for fast, zero-ceremony audits — or install the **full 5-skill suite** and invoke `/project-audit` for a complete cross-revision team release review across code, API/SQL performance, Android vitals, web accessibility, and documentation.
 
@@ -103,4 +103,4 @@ python3 -B -m unittest discover -s tests -v
 
 ## Credits & License
 
-Co-authored by **Hazem Salah** and **Ammar Shihattah** — see [AUTHORS.md](./AUTHORS.md). Released under the [MIT License](./LICENSE) (embedded ProjectDocs template under [LICENSE-ProjectDocs](./skills/audit-history/LICENSE-ProjectDocs)).
+Co-authored by **[Hazem Salah](https://github.com/hzmsalah)** and **[Ammar Shihattah](https://github.com/ammar-shihatah)** — see [AUTHORS.md](./AUTHORS.md). Released under the [MIT License](./LICENSE) (embedded ProjectDocs template under [LICENSE-ProjectDocs](./skills/audit-history/LICENSE-ProjectDocs)).

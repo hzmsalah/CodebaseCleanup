@@ -4,7 +4,7 @@
   "version": "2.0.0",
   "description": "Modular multi-skill audit suite by Hazem Salah & Ammar Shihattah: lean codebase cleanup (Thorough/Quick), offline API/server/SQL performance, Android DEX/R8 vitals, bilingual cumulative audit history & ProjectDocs, plus a one-command project-audit orchestrator.",
   "author": {
-    "name": "Hazem Salah & Ammar Shihattah",
+    "name": "Hazem Salah (@hzmsalah) & Ammar Shihattah (@ammar-shihatah)",
     "url": "https://github.com/hzmsalah/CodebaseCleanup"
   },
   "logo": "assets/logo.svg",

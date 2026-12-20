@@ -12,7 +12,7 @@ compatibility: >-
   Requires Python 3.10+ (standard library only). Works completely offline on
   saved Android CLI analysis JSON exports; never builds or opens APK/AAB files.
 metadata:
-  author: Hazem Salah & Ammar Shihattah
+  author: "Hazem Salah (@hzmsalah) & Ammar Shihattah (@ammar-shihatah)"
   version: "2.0.0"
 ---
 

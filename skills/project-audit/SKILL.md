@@ -17,7 +17,7 @@ compatibility: >-
   codebase-cleanup-audit, api-server-performance, android-vitals). Gracefully
   skips lanes whose artifacts or optional runtimes are unavailable.
 metadata:
-  author: Hazem Salah & Ammar Shihattah
+  author: "Hazem Salah (@hzmsalah) & Ammar Shihattah (@ammar-shihatah)"
   version: "2.0.0"
 ---
 

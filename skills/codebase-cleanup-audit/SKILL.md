@@ -15,7 +15,7 @@ compatibility: >-
   Works in any git repository across coding agents; optional Node.js 20+
   helper script falls back cleanly to native git commands. Zero Python required.
 metadata:
-  author: Hazem Salah & Ammar Shihattah
+  author: "Hazem Salah (@hzmsalah) & Ammar Shihattah (@ammar-shihatah)"
   version: "2.0.0"
 ---
 

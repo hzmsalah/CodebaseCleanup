@@ -14,7 +14,7 @@ compatibility: >-
   optional host_sample.py collector requires Linux procfs. Works offline
   without Git or live production credentials.
 metadata:
-  author: Hazem Salah & Ammar Shihattah
+  author: "Hazem Salah (@hzmsalah) & Ammar Shihattah (@ammar-shihatah)"
   version: "2.0.0"
 ---
 

@@ -1,0 +1,72 @@
+name: CI
+
+# Starter workflow (Section 11.3). It grows each phase until it runs the full gate.
+# Keep the four protections: read-only permissions, actions pinned to full commit SHAs,
+# persist-credentials: false, and a timeout on every job.
+# Add backend, frontend, Compose and security jobs below as each phase lands.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # check-line-length.mjs --changed compares with main
+      - name: Set up Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify spec references
+        run: node scripts/verify-spec-refs.mjs
+      - name: Check source line lengths
+        run: node scripts/check-line-length.mjs
+      - name: Check for secrets and stray files
+        run: node scripts/check-secrets.mjs
+      - name: Test the gate's own tooling
+        run: node --test tests/tooling/*.test.mjs
+
+  # TEMPLATE: add one job per stack as its phase lands, running exactly the gate commands in AGENTS.md.
+  # Add this job with the first production dependency, and adjust the paths to the project:
+  #
+  # security:
+  #   name: Security
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 15
+  #   steps:
+  #     - name: Check out source
+  #       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+  #       with:
+  #         persist-credentials: false
+  #     - name: Set up Node
+  #       uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+  #       with:
+  #         node-version: 24
+  #         package-manager-cache: false
+  #     - name: Set up .NET
+  #       uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+  #       with:
+  #         global-json-file: global.json
+  #     - name: Audit production npm dependencies
+  #       run: node scripts/audit-check.mjs npm frontend
+  #     - name: Restore .NET dependencies
+  #       run: dotnet restore backend/<Solution>.sln
+  #     - name: Audit .NET dependencies
+  #       run: node scripts/audit-check.mjs dotnet backend/<Solution>.sln
+  #
+  # Both audits fail on a high or critical advisory unless scripts/audit-exceptions.json lists it, unexpired.

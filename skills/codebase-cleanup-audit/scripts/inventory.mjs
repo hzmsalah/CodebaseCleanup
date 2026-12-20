@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Strictly read-only repository inventory helper for codebase-cleanup-audit.
 // Uses Node.js built-ins only; never modifies files in the target repository.
+import { bundledFile } from "./repo-paths.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, posix, resolve } from "node:path";
@@ -185,6 +186,7 @@ function matchesScope(relPath, scope) {
 }
 
 function classifyExclusion(relPath) {
+  if (bundledFile(relPath)) return "excludedDir";
   const lower = relPath.toLowerCase();
   const name = basename(lower);
   if (LOCKFILES.has(name)) return "lockfile";
@@ -260,7 +262,7 @@ function detectEnvironment(repoRoot, allTracked, sourceFiles, scope) {
   const lowerTracked = allTracked.map((p) => p.toLowerCase());
 
   // Governing docs
-  for (const doc of ["SPEC.md", "AGENTS.md", "CLAUDE.md", "DESIGN.md", "CONTRIBUTING.md"]) {
+  for (const doc of ["SPEC.md", "PROJECT.md", "AGENTS.md", "CLAUDE.md", "DESIGN.md", "CONTRIBUTING.md"]) {
     if (trackedSet.has(doc)) governingDocs.push(doc);
   }
   if (allTracked.some((p) => p.startsWith("docs/spec/"))) {
@@ -729,7 +731,7 @@ function main() {
     .slice(0, 15);
 
   const excludedFiles = Object.values(exclusionCounts).reduce((a, b) => a + b, 0);
-  const detected = detectEnvironment(repoRoot, allTracked, sourceFiles, scope);
+  const detected = detectEnvironment(repoRoot, allTracked.filter((path) => !bundledFile(path)), sourceFiles, scope);
   const sourcePathSet = new Set(sourceFiles.map((f) => f.path));
   const churn = getRecentHotspots(repoRoot, sourcePathSet, opts.top);
 

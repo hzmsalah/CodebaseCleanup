@@ -1,0 +1,5 @@
+{
+  "catalog": ["GET /v1/items", "GET /v1/items/{id}"],
+  "checkout": "POST /v1/orders/{id}/checkout",
+  "query": "POST /graphql"
+}

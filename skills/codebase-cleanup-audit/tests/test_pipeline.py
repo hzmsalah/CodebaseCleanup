@@ -19,7 +19,7 @@ class PipelineTest(unittest.TestCase):
             edges = [(t + timedelta(minutes=i)).isoformat() for i in range(3)]
             def line(stamp, cost, status=200):
                 return json.dumps({"time_iso8601": stamp, "status": status,
-                                   "uri": "/api/sessions/not-a-real-id/complete?value=fixture_redact",
+                                   "uri": "/api/orders/not-a-real-id/pay?value=fixture_redact",
                                    "request_method": "POST", "request_time": cost,
                                    "body_bytes_sent": 123, "upstream_response_time": "0.010"})
             log.write_text("\n".join([line(edges[0], 0.3)] * 30 + [line(edges[1], 0.45)] * 30 +

@@ -19,6 +19,19 @@ host environment's reviewable report/artifact mechanism). Omit the final
 
 ---
 
+## متابعة التقرير السابق
+
+Attach the complete [history register](./review-history.md) in every mode.
+Give the baseline filename, reviewed build, covered scope and count of retained
+IDs. Reconcile the total with new findings. Flag regressions and evidence gaps.
+
+| لسه موجودة | اتصلحت جزئيًا | اتصلحت واتختبرت | مشكلة جديدة | محتاجة تحقق | الإجمالي |
+| --- | --- | --- | --- | --- | --- |
+| <count> | <count> | <count> | <count> | <count> | <total> |
+
+| ID | Previous | Current | Evidence or gap | Test and result | Remaining | Last verified revision |
+| --- | --- | --- | --- | --- | --- | --- |
+
 ## Batch Summary
 
 | Batch | Priority | Findings | Blast Radius | Cross-Lane Confirmed |
@@ -97,3 +110,20 @@ denominators, coverage and the meaning of each unit visible.
 
 Separate unknowns, next measurements and out-of-scope operations. An empty
 telemetry export is insufficient to mark a service healthy.
+
+## Separate brief after the detailed reports
+
+Use the [final brief](./review-history.md#3-final-brief) in every mode before
+any approval request. Show the five counts and key status changes. Present a
+short prioritized table with issue IDs, affected people and current problem,
+proposed solution, expected change, and a concrete acceptance check. Call out
+any side effects and separate pending measurements. Link the printable brief
+and close with the most important takeaway in chat.
+
+## Cross-cutting evidence
+
+Before the final brief show [ProjectDocs](./project-spec.md) coverage by
+scope, any evidence-backed guide corrections and unknowns. When applicable
+include [Android vitals](./android-vitals.md) observations and
+[web and SQL checks](./web-guidance.md) with recorded coverage. Keep raw
+measurements and heuristic suggestions separate from confirmed issue counts.

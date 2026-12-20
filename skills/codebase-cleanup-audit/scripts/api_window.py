@@ -9,7 +9,9 @@ single durations on 2xx responses enter the respective nearest-rank estimates.
 parse_errors counts skipped malformed/oversize rows in all supplied logs.
 
 --routes FILE replaces the defaults with an ordered JSON map, for example
-{"items": ["GET /api/items/{id}", "GET /client-api/items/{id}"]}.
+{"items": ["GET /v1/items", "GET /v1/items/{id}"], "query": "POST /graphql"}.
+By default count /api/ requests. Outside that prefix only explicit matches count.
+A map with no /api/ patterns excludes unrelated /api/ requests as well.
 Use public symbolic labels only. First match wins. A placeholder matches one
 nonempty segment. Ignore case, one trailing slash, query and fragment.
 
@@ -31,18 +33,9 @@ import zlib
 MAX_BYTES = 1 << 30
 MAX_ROW = 1 << 16
 MAX_TIMED = 1_000_000
-PREFIXES = ("/api/", "/client-api/")
 DEFAULTS = {
-    "sessions": "GET /api/sessions",
-    "my_sessions": "GET /api/sessions/my-sessions",
-    "checkout": "POST /api/sessions/{id}/complete",
-    "favorites": "GET /api/staff-menu/{branch}/{kind}/{id}/favorites",
-    "notifications": "GET /api/notifications",
-    "prices": "GET /api/pricelists",
-    "rewards": "GET /api/gamification/clients/{id}",
-    "payroll": "GET /api/payroll/managed-month-totals",
-    "one_time": "GET /api/clients/one-time",
-    "my_bookings": "GET /api/bookings/my-bookings",
+    "catalog": ["GET /api/items", "GET /api/items/{id}"],
+    "checkout": "POST /api/orders/{id}/pay",
 }
 COMBINED = re.compile(
     r'^[^\[]+\[([^\]]+)\] "(\S+) (\S+) HTTP/[0-9.]+" ([0-9]{3}) ([0-9]+|-)(?:\s|$)'
@@ -62,6 +55,13 @@ def utc(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
+def unique_labels(pairs):
+    definitions = dict(pairs)
+    if len(definitions) != len(pairs):
+        raise ValueError
+    return definitions
+
+
 def routes(config):
     definitions = DEFAULTS
     if config:
@@ -71,8 +71,8 @@ def routes(config):
             raw = stream.read(65537)
         if len(raw) > 65536:
             raise ValueError
-        definitions = json.loads(raw)
-    if not isinstance(definitions, dict):
+        definitions = json.loads(raw, object_pairs_hook=unique_labels)
+    if not isinstance(definitions, dict) or not definitions:
         raise ValueError
     rules = []
     for name, values in definitions.items():
@@ -85,11 +85,11 @@ def routes(config):
             if not isinstance(template, str) or len(template) > 512 or len(rules) >= 128:
                 raise ValueError
             method, path = template.lower().split(" ")
-            if not re.fullmatch("[a-z]+", method) or not path.startswith(PREFIXES):
+            if not re.fullmatch("[a-z]+", method) or not path.startswith("/") or path == "/":
                 raise ValueError
             parts = []
             for part in path.removesuffix("/").split("/")[1:]:
-                if re.fullmatch(r"\{[a-z][a-z0-9_]*\}", part):
+                if parts and re.fullmatch(r"\{[a-z][a-z0-9_]*\}", part):
                     parts.append(None)
                 elif re.fullmatch("[a-z0-9_-][a-z0-9_.-]*", part):
                     parts.append(part)
@@ -214,6 +214,11 @@ def aggregate(files, start, end, rules):
     groups = {}
     first = last = None
     errors = timed = 0
+    # Root literals restrict custom maps to selected namespaces. Never expose
+    # a request path as a label, even for routes without a named match.
+    roots = {pattern[0] for _, _, pattern in rules}
+    if not roots:
+        roots.add("api")
     for row in rows(files):
         try:
             when, method, path, status, size, request, upstream = parse(row)
@@ -222,13 +227,15 @@ def aggregate(files, start, end, rules):
             continue
         first = when if first is None else min(first, when)
         last = when if last is None else max(last, when)
-        if not start <= when < end or not path.startswith(PREFIXES):
+        if not start <= when < end or not path.startswith("/") or path.split("/", 2)[1] not in roots:
+            continue
+        name = family(rules, method, path)
+        if name == "other" and not path.startswith("/api/"):
             continue
         if 200 <= status < 300 and (request is not None or upstream is not None):
             timed += 1
             if timed > MAX_TIMED:
                 raise ValueError
-        name = family(rules, method, path)
         if name not in groups:
             groups[name] = Metrics()
         total.add(status, size, request, upstream)

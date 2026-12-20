@@ -1,0 +1,244 @@
+"""Optional Arabic Excel view of a review. JSON remains the source of truth."""
+from collections import Counter
+from math import ceil
+from pathlib import Path
+import re
+import tempfile
+
+# Label, text colour, background, interpretation
+STATES = (
+    ("لسه موجودة", "923626", "FCE9E3", "الدليل الحالي بيأكد إن المشكلة لسه بتحصل أو رجعت."),
+    ("اتصلحت جزئيًا", "8A490A", "FFF0D3", "فيه جزء اتصلح وجزء تاني لسه محتاج شغل."),
+    ("اتصلحت واتختبرت", "075B43", "DAF3E7", "الإصلاح اتراجع والاختبار المرتبط بالمشكلة نجح."),
+    ("مشكلة جديدة", "66398D", "F2E9FC", "بند ظهر لأول مرة في المراجعة دي."),
+    ("محتاجة تحقق", "45566B", "E9EFF4", "الأدلة المتاحة ما تكفيش للحكم على الحالة الحالية."),
+)
+COLOURS = {label: (fg, bg) for label, fg, bg, _ in STATES}
+COLUMNS = (
+    ("id", "رقم البند", 16),
+    ("status", "الحالة الحالية", 23),
+    ("previous", "الحالة السابقة", 23),
+    ("area", "المجال", 27),
+    ("title", "المشكلة", 43),
+    ("reason", "سبب التصنيف", 41),
+    ("evidence", "الدليل الحالي", 48),
+    ("test", "نتيجة الاختبار", 41),
+    ("remaining", "اللي لسه مطلوب", 42),
+    ("impact", "التأثير", 47),
+    ("fix", "الحل المقترح", 51),
+    ("check", "طريقة التحقق", 51),
+    ("last_status", "آخر حالة مؤكدة", 24),
+    ("last_verified", "إصدار آخر تحقق", 29),
+    ("extra", "تفاصيل مرتبطة", 46),
+    ("last_evidence", "آخر دليل موثّق", 44),
+    ("last_test", "آخر اختبار موثّق", 41),
+    ("last_remaining", "المتبقي وقت آخر تحقق", 42),
+    ("source_refs", "مراجع التقرير الأصلي", 76),
+)
+DARK = "104638"
+GOLD = "FFE091"
+_INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def _text(value):
+    """Make untrusted text XML-safe, flagging overflow before Excel truncates it."""
+    cleaned = _INVALID_XML.sub("\ufffd", value)
+    if len(cleaned.encode("utf-16-le")) > 65534:
+        prefix = cleaned.encode("utf-16-le")[:65400].decode("utf-16-le", "ignore")
+        return prefix + "… باقي النص في سجل JSON"
+    return cleaned
+
+
+def _write_summary(book, brief, put):
+    """Keep observed changes separate from work proposed for the next release."""
+    sheet = book.create_sheet("الحلول والتغييرات")
+    sheet.sheet_view.rightToLeft = True
+    sheet.sheet_view.showGridLines = False
+    sheet.sheet_view.zoomScale = 80
+    sheet.sheet_properties.tabColor = "D2A033"
+    sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    sheet.page_setup.orientation = "landscape"
+    sheet.page_setup.fitToWidth = 1
+    sheet.page_setup.fitToHeight = 0
+    widths = (11, 29, 35, 38, 38, 38)
+    for name, width in zip("ABCDEF", widths):
+        sheet.column_dimensions[name].width = width
+
+    def band(row, text, bg=DARK, fg="FFFFFF", size=13):
+        sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=6)
+        sheet.row_dimensions[row].height = 36
+        put(sheet, row, 1, text, bg, fg, strong=True, size=size)
+
+    band(1, f"ملخص الحلول والتغييرات   /   إجمالي البنود في المراجعة   {brief['total']}", size=16)
+    sheet.row_dimensions[2].height = 57
+    for col, (key, title, fg, bg) in enumerate((
+        ("newly_fixed", "اتصلحت واتختبرت المرة دي", "075B43", "DAF3E7"),
+        ("reopened", "رجعت بعد الإصلاح", "923626", "FCE9E3"),
+        ("new_ids", "ظهرت لأول مرة", "66398D", "F2E9FC"),
+    )):
+        ids = brief[key]
+        preview = " · ".join(ids[:3]) + (" …" if len(ids) > 3 else "")
+        sheet.merge_cells(start_row=2, start_column=2*col+1, end_row=2, end_column=2*col+2)
+        put(sheet, 2, 2*col+1, f"{title}   {len(ids)}\n{preview or '—'}", bg, fg,
+            strong=True, center=True)
+
+    band(3, "الحلول المقترحة حسب الأولوية   /   التأثير المتوقع لو نفّذنا كل حل", "215C4F", GOLD)
+    row = 4
+    if brief["plan"]:
+        sheet.freeze_panes = "C5"
+        sheet.print_title_rows = "1:4"
+        sheet.row_dimensions[row].height = 33
+        for col, title in enumerate(("الأولوية", "الموضوع وأرقام البنود", "المشكلة دلوقتي",
+                                     "الحل المقترح", "إيه اللي هيتغيّر؟", "إزاي نحافظ على سلامة الشغل؟"), 1):
+            put(sheet, row, col, title, "E3EFE9", strong=True, center=True)
+        row += 1
+        for rank, group in enumerate(brief["plan"], 1):
+            label = group["title"] + "\n" + " · ".join(group["ids"])
+            values = (rank, label, group["problem"], group["solution"], group["expected"], group["guard"])
+            lines = 1
+            for col, (value, width) in enumerate(zip(values, widths), 1):
+                bg = "F1F7F4" if rank % 2 else "FFFFFF"
+                put(sheet, row, col, value, "FFF3D9" if col == 5 else bg,
+                    strong=col in (1, 2), center=col == 1)
+                lines = max(lines, sum(max(1, ceil(len(s) / (width * 0.75))) for s in str(value).splitlines()))
+            sheet.row_dimensions[row].height = min(400, 20 + 18 * lines)
+            row += 1
+    else:
+        band(row, "مفيش حلول مقترحة في الملخص ده.", "F1F7F4", DARK)
+        row += 1
+    if brief["unlisted"]:
+        band(row, f"بنود مفتوحة إضافية في ورقة «متابعة البنود»   {brief['unlisted']}", "FFF3D9", "6C4811")
+        row += 1
+    pending = brief["counts"].get("محتاجة تحقق", 0)
+    if pending:
+        band(row, f"بنود محتاجة تحقق   {pending}   /   تفاصيل كل بند في ورقة «متابعة البنود»", "45566B")
+        for case in brief["verify"]:
+            row += 1
+            sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=3)
+            sheet.merge_cells(start_row=row, start_column=4, end_row=row, end_column=6)
+            put(sheet, row, 1, f"{case['id']}   {case['title']}", "E9EFF4", strong=True)
+            put(sheet, row, 4, case["check"], "F4F8F6")
+            sheet.row_dimensions[row].height = min(400, 24 + 18 * max(
+                2, ceil(len(case["title"]) / 50), ceil(len(case["check"]) / 80)))
+
+
+def write_excel(report: dict, path: Path) -> None:
+    """Create a new workbook in the CLI's private staging directory."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    counts = Counter(issue["status"] for issue in report["issues"])
+    if counts.keys() - COLOURS.keys():
+        raise ValueError("Unsupported review status")
+
+    book = Workbook()
+    summary = book.active
+    summary.title = "ملخص المراجعة"
+    tracker = book.create_sheet("متابعة البنود")
+
+    def put(sheet, row, col, value, bg, fg=DARK, *, strong=False, size=12, center=False):
+        cell = sheet.cell(row, col)
+        if isinstance(value, str):
+            cell.value = _text(value)
+            # Keep even leading '=' and Excel error literals as passive text.
+            cell.data_type = "s"
+        else:
+            cell.value = value
+        cell.font = Font(name="Arial", size=size, bold=strong, color=fg)
+        cell.fill = PatternFill("solid", fgColor=bg)
+        cell.alignment = Alignment(horizontal="center" if center else "right",
+                                   vertical="center", wrap_text=True, indent=0 if center else 1)
+
+    for sheet, width, heading in (
+        (summary, 3, "ملخص المراجعة   /   متابعة البنود بين الإصدارات"),
+        (tracker, 5, "متابعة البنود   /   فلتر حسب الحالة أو المجال"),
+    ):
+        sheet.sheet_view.rightToLeft = True
+        sheet.sheet_view.showGridLines = False
+        sheet.sheet_properties.tabColor = DARK
+        sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=width)
+        sheet.row_dimensions[1].height = 42
+        put(sheet, 1, 1, heading, DARK, "FFFFFF", size=17, strong=True)
+
+    for name, width in zip("ABC", (28, 15, 78)):
+        summary.column_dimensions[name].width = width
+    for row, (label, field) in enumerate((
+        ("المشروع", "project"), ("الإصدار", "revision"), ("نطاق المراجعة", "scope"),
+        ("وقت المراجعة UTC", "created"), ("التقرير السابق", "baseline"),
+    ), 2):
+        summary.merge_cells(start_row=row, start_column=2, end_row=row, end_column=3)
+        summary.row_dimensions[row].height = 32
+        put(summary, row, 1, label, "E3EFE9", strong=True)
+        put(summary, row, 2, report.get(field) or "—", "F4F8F6")
+    summary.row_dimensions[8].height = 30
+    for col, label in enumerate(("الحالة", "العدد", "معنى الحالة في المراجعة دي"), 1):
+        put(summary, 8, col, label, DARK, GOLD, strong=True, center=col == 2)
+    for row, (state, fg, bg, meaning) in enumerate(STATES, 9):
+        summary.row_dimensions[row].height = 39
+        put(summary, row, 1, state, bg, fg, strong=True)
+        put(summary, row, 2, counts[state], bg, fg, strong=True, center=True, size=16)
+        put(summary, row, 3, meaning, "F4F8F6")
+    summary.row_dimensions[14].height = 37
+    for col, value in enumerate(("الإجمالي", len(report["issues"]),
+                                 "تفاصيل كل بند موجودة في ورقة «متابعة البنود»."), 1):
+        put(summary, 14, col, value, DARK, GOLD if col == 2 else "FFFFFF", strong=True, center=col == 2)
+    summary.merge_cells("A16:C16")
+    summary.row_dimensions[16].height = 39
+    put(summary, 16, 1, "غياب بند عن نطاق المراجعة ما يثبتش إصلاحه. سجل JSON هو مرجع المراجعة الجاية.",
+        "FFF3D9", "6C4811", strong=True)
+
+    tracker.freeze_panes = "C3"
+    tracker.sheet_view.zoomScale = 85
+    tracker.row_dimensions[2].height = 32
+    for col, (_, heading, width) in enumerate(COLUMNS, 1):
+        tracker.column_dimensions[get_column_letter(col)].width = width
+        put(tracker, 2, col, heading, "215C4F", GOLD, strong=True)
+    for row, issue in enumerate(report["issues"], 3):
+        lines = 1
+        for col, (field, _, width) in enumerate(COLUMNS, 1):
+            value = issue.get(field) or "—"
+            fg, bg = DARK, "F1F7F4" if row % 2 else "FFFFFF"
+            if field == "status":
+                fg, bg = COLOURS[value]
+            put(tracker, row, col, value, bg, fg, strong=field in {"id", "status", "title"},
+                center=field in {"id", "status", "previous", "last_status"})
+            lines = max(lines, sum(max(1, ceil(len(part) / (width * 0.8))) for part in value.splitlines()))
+        tracker.row_dimensions[row].height = min(240, 18 + 17 * lines)
+    tracker.auto_filter.ref = f"A2:{get_column_letter(len(COLUMNS))}{2 + len(report['issues'])}"
+
+    if isinstance(report.get("summary"), dict):
+        for key, title, heading in (
+            ("documentation", "توثيق المشروع", "فحص التوثيق والمواصفات   /   التصنيف المبدئي للملفات"),
+            ("web", "الويب وSQL", "تغطية مراجعة الويب وSQL   /   W3Schools"),
+            ("android", "Android DEX", "تحسين كود Android   /   نتائج تحليل ملفات DEX محليًا"),
+        ):
+            notes = report["summary"].get(key, [])
+            if not notes:
+                continue
+            docs = book.create_sheet(title)
+            docs.sheet_view.rightToLeft = True
+            docs.column_dimensions["A"].width = 105
+            docs.row_dimensions[1].height = 38
+            put(docs, 1, 1, heading, DARK, GOLD, strong=True)
+            for row, note in enumerate(notes, 2):
+                docs.row_dimensions[row].height = 102
+                put(docs, row, 1, note, "E3EFE9" if row % 2 else "F4F8F6")
+        _write_summary(book, report["summary"], put)
+        for row, change in enumerate(report["summary"].get("transitions", []), 17):
+            summary.row_dimensions[row].height = 30
+            summary.merge_cells(start_row=row, start_column=2, end_row=row, end_column=3)
+            put(summary, row, 1, "تغيّر التصنيف", "E3EFE9", strong=True)
+            put(summary, row, 2, change, "F4F8F6")
+
+    # openpyxl internally spools worksheets via tempfile. Keep its staging files
+    # private to this single-process CLI invocation and never overwrite a report.
+    old_tempdir = tempfile.tempdir
+    with tempfile.TemporaryDirectory(dir=path.parent) as work:
+        try:
+            tempfile.tempdir = work
+            with path.open("xb") as stream:
+                book.save(stream)
+        finally:
+            tempfile.tempdir = old_tempdir
+            book.close()

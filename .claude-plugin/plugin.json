@@ -1,10 +1,10 @@
 {
   "name": "codebase-cleanup-audit",
-  "version": "1.1.0",
-  "description": "Evidence-backed whole-codebase, scoped, quick-triage, and API/server/SQL performance audit with a strict falsification gate, Batches A/B/C approval, and batch-by-batch verification.",
+  "version": "1.5.0",
+  "description": "Reusable codebase cleanup and project audit skill. Review code, API, SQL, servers, specifications, Android DEX metrics, and W3Schools web guidelines. Carry evidence and priorities forward across revisions, and scaffold or reorganize docs on request.",
   "author": {
-    "name": "Hazem Salah",
-    "url": "https://github.com/hzmsalah"
+    "name": "Hazem Salah & Ammar Shihattah",
+    "url": "https://github.com/hzmsalah/CodebaseCleanup"
   },
   "license": "MIT",
   "keywords": [
@@ -18,7 +18,14 @@
     "verification",
     "api-performance",
     "server-health",
-    "sql"
+    "sql",
+    "audit-history",
+    "project-spec",
+    "documentation",
+    "android-vitals",
+    "r8",
+    "w3schools",
+    "accessibility"
   ],
   "repository": "https://github.com/hzmsalah/CodebaseCleanup",
   "homepage": "https://github.com/hzmsalah/CodebaseCleanup"

@@ -2,6 +2,14 @@
 
 Use this lane for a single health assessment, a targeted slowdown or a release comparison. Report in the user's language. Keep the original falsification and approval gates. Performance work can start from a code tree, a saved baseline or two aggregate snapshots.
 
+Load the [previous audit](./review-history.md) before this lane. At the end,
+reconcile the entire register, retaining untested items from other lanes.
+A metric comparison alone cannot mark a code fix tested.
+Follow the detailed performance report with the [final brief](./review-history.md#3-final-brief).
+Separate observed changes from proposed improvements. Explain who benefits,
+the operational trade-off and how to remeasure under comparable conditions.
+Keep stale or incompatible timings in the verification section.
+
 ## 0. Set the comparison up
 
 - Name the environment, sanitized release or commit, audience, business operation, success criteria and applicable latency or error budget. Record UTC and local time zone, deployment start and finish, restart or warm-up period, replicas, data scale and known competing jobs. Never include credentials, production identifiers, raw SQL, paths with real IDs, IPs, session data or log lines in the report.
@@ -15,10 +23,32 @@ Run helpers from this skill's directory with Python 3.10+ and the standard libra
 
 ### Edge and API
 
-Use [api_window.py](../scripts/api_window.py) on non-overlapping local Nginx rotations. Plain and gzip files are supported. Review the route mapping against the deployed API. The defaults cover common session, booking, and checkout API operations. For other services supply a replacement allowlist containing public symbolic labels. First match wins. A placeholder occupies one nonempty segment. Only paths under `/api/` or `/client-api/` are included. Hosts are not filtered. Supply one service per capture, with the same mapping in both periods.
+Use [api_window.py](../scripts/api_window.py) on non-overlapping local Nginx
+rotations. Plain and gzip files are supported. Supply one service per capture
+because the helper does not filter by host. Keep the route map identical in
+both periods.
+
+The default scope covers requests under `/api/`. Synthetic defaults group
+`GET /api/items` and `GET /api/items/{id}` as `catalog` and
+`POST /api/orders/{id}/pay` as `checkout`. All other requests under that
+prefix count as `other`. Replace these defaults with `--routes routes.json`
+for the reviewed service. Use only public symbolic labels. A map without
+any `/api/` templates excludes all unrelated `/api/` traffic. For every other
+prefix only matching methods and paths count, so check the map covers all
+routes before interpreting totals.
+
+Use one literal first segment and placeholders such as `{id}` for variable
+segments. A placeholder matches one nonempty segment. Matching is
+case-insensitive and ignores query strings, fragments and one trailing slash.
+Put specific patterns before general ones because the first match wins.
+This sample `routes.json` includes two API styles.
 
 ```json
-{"catalog":["GET /api/items","GET /api/items/{id}"],"checkout":"POST /api/orders/{id}/pay"}
+{
+  "catalog": ["GET /v1/items", "GET /v1/items/{id}"],
+  "checkout": "POST /v1/orders/{id}/pay",
+  "query": "POST /graphql"
+}
 ```
 
 ```sh
@@ -28,7 +58,7 @@ python3 -B scripts/api_window.py --start 2026-01-01T10:00:00Z --end 2026-01-01T1
 Nginx combined logs give counts and body bytes. Timings require existing JSONL, one object per request, for example this synthetic event.
 
 ```json
-{"time_iso8601":"2026-01-01T10:01:02+00:00","request_method":"GET","uri":"/api/items","status":200,"body_bytes_sent":2490,"request_time":0.165,"upstream_response_time":"0.121"}
+{"time_iso8601":"2026-01-01T10:01:02+00:00","request_method":"GET","uri":"/v1/items","status":200,"body_bytes_sent":2490,"request_time":0.165,"upstream_response_time":"0.121"}
 ```
 
 - Use a timestamp with offset. Nginx timestamps normally mark completion. Only single nonnegative seconds are eligible for each timing field. A missing or multi-attempt upstream time is excluded from that distribution. Check retries separately. Never subtract two p95 values to infer network time.
@@ -42,7 +72,7 @@ Nginx combined logs give counts and body bytes. Timings require existing JSONL, 
 - Compare gateway failures to recorded application incidents by interval and service. Incident counts can include background jobs, duplicate events or exceptions recovered upstream. Never sum them with edge failures. Use existing sanitized correlations to verify attribution.
 - For .NET services check available runtime and ASP.NET Core telemetry for CPU, allocation rate, GC pause, heap size, ThreadPool queue, active requests, failed requests, exception rate and DB connection pool waits. Compare with restarts, timeouts, downstream calls and queue age. Distinguish a traffic burst from a per-request regression.
 - Trace client polling, retries, payload format and route through handler, authorization, service, ORM or cache, serialization and response. Check N+1, redundant enumeration, unbounded joins or paging, synchronous blocking, cache churn, large images, stale cache keys and retry amplification. For each cause cite exact source lines and corroborating observations. Test the alternative explanation that page size, fields, permissions or clients changed.
-- Check business invariants separately. Checkout must persist once per payment and retry. Preserve invoice totals, booking capacity, role/branch/tenant boundaries, client privacy and cache invalidation. Confirm that fewer bytes did not remove required data. Keep any reproduction using writes in an explicitly authorized isolated test environment.
+- Check project-specific invariants separately. Examples include idempotency of retries, access boundaries, data privacy and cache invalidation. Confirm that fewer bytes did not remove required data. Keep any reproduction using writes in an explicitly authorized isolated test environment.
 
 ### Host
 

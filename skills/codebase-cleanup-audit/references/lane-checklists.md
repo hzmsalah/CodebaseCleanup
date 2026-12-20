@@ -162,3 +162,11 @@ Use [the performance lane](./api-server-performance.md) for API latency, server
 pressure or release comparisons. Recheck hot handlers, database round trips,
 retry behavior, background work and client call patterns against telemetry.
 Separate measured symptoms, verified causes and outstanding hypotheses.
+
+## Documentation, Android and web checks
+
+Include [ProjectDocs](./project-spec.md) for source scopes. Match guides to
+observed workflows, preserve ownership and identify documentation changes.
+Use [W3Schools checks](./web-guidance.md) for lanes A–D when web or SQL
+applies. Include [Android vitals](./android-vitals.md) in lane E when reviewing
+Android or cross-platform mobile. Preserve the same falsification rules.

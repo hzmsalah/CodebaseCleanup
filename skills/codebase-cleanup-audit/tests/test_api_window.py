@@ -20,7 +20,7 @@ FIELDS = set("""n bytes n200 b200 n2xx n304 n409 n499 n4xx_other n5xx timed_n
 
 def record(**changes):
     return json.dumps(dict({"time_iso8601": START, "request_method": "GET",
-                            "uri": "/api/sessions", "status": "200",
+                            "uri": "/api/items", "status": "200",
                             "body_bytes_sent": 5}, **changes)) + "\n"
 
 
@@ -54,12 +54,12 @@ class TestWindow(unittest.TestCase):
     def test_rotations_utc_boundaries_and_no_timing(self):
         previous = self.root / "access.1.gz"
         line = (f'192.0.2.1 - {SECRET} [17/Dec/2026:02:00:00 +0200] '
-                f'"POST /API/sessions/{SECRET}/complete/?token={SECRET} HTTP/2.0" '
+                f'"POST /API/orders/{SECRET}/pay/?token={SECRET} HTTP/2.0" '
                 f'200 17 "-" "{SECRET}"\n')
         previous.write_bytes(gzip.compress(line.encode()))
         self.log.write_text(record(time_iso8601=END)
                             + record(time_iso8601="2026-12-16T23:59:59.999Z")
-                            + record(uri="/assets/other") + record(uri="/client-api/v1"))
+                            + record(uri="/assets/other") + record(uri="/api/v1"))
         data = self.run_cli(self.log, previous, start="2026-12-17T02:00:00+02:00")
         self.assertEqual((data["start_utc"], data["end_utc_exclusive"]), (START, END))
         self.assertEqual(data["seconds"], 60)
@@ -83,7 +83,7 @@ class TestWindow(unittest.TestCase):
         self.log.write_text("".join(samples))
         data = self.run_cli(self.log)
         self.assertFalse(data["log_bounds_cover"])
-        self.assertEqual(data["families"]["sessions"], data["api"])
+        self.assertEqual(data["families"]["catalog"], data["api"])
         self.assertEqual(data["api"], dict(n=109, bytes=545, n200=99, b200=495, n2xx=101,
                                            n304=1, n409=1, n499=1, n4xx_other=2, n5xx=2,
                                            timed_n=100, p50_ms=49, p95_ms=94, p99_ms=98,
@@ -95,12 +95,49 @@ class TestWindow(unittest.TestCase):
                                       "create": "POST /api/docs/{id}"}))
         self.log.write_text(record(uri=f"/api/docs/{SECRET}?name={SECRET}", user=SECRET)
                             + record(uri="/api/list") + record(uri="/api/docs/")
-                            + record(uri="/api/docs/a/b") + record(uri="/api/sessions")
+                            + record(uri="/api/docs/a/b") + record(uri="/api/items")
                             + record(request_method="POST", uri="/api/docs/1")
                             + record(uri="/api2/docs/1"))
         report = self.run_cli("--routes", config, self.log)
         self.assertEqual({k: v["n"] for k, v in report["families"].items()},
                          {"read": 2, "create": 1, "other": 3})
+
+    def test_custom_map_for_other_api_roots_excludes_unrelated_traffic(self):
+        config = self.root / "routes.json"
+        config.write_text(json.dumps({"featured": "GET /v1/items/featured",
+                                      "catalog": ["GET /v1/items/{id}", "GET /v2/items/{id}"],
+                                      "query": "POST /graphql"}))
+        self.log.write_text(record(uri="/v1/items/featured") + record(uri=f"/V1/items/{SECRET}/")
+                            + record(uri=f"/v2/items/{SECRET}#anchor")
+                            + record(request_method="POST", uri=f"/graphql?query={SECRET}")
+                            + record(uri="/v1/items/") + record(uri="/v1/assets/logo.png")
+                            + record(uri="/v2/items/a/b") + record(uri="/graphql")
+                            + record(uri="/api/items") + record(uri="bad/v1/items/1"))
+        result = self.run_cli("--routes", config, self.log)
+        self.assertEqual(result["api"]["n"], 4)
+        self.assertEqual({k: v["n"] for k, v in result["families"].items()},
+                         {"featured": 1, "catalog": 2, "query": 1})
+
+    def test_mixed_map_counts_unknown_api_traffic(self):
+        config = self.root / "routes.json"
+        config.write_text('{"catalog":["GET /api/items", "GET /v1/items"]}')
+        self.log.write_text(record() + record(uri="/api/other") + record(uri="/v1/items")
+                            + record(uri="/v1/other"))
+        result = self.run_cli("--routes", config, self.log)
+        self.assertEqual(result["families"]["catalog"]["n"], 2)
+        self.assertEqual(result["families"]["other"]["n"], 1)
+
+    def test_invalid_map_fails_without_exposing_input(self):
+        self.log.write_text(record())
+        config = self.root / "routes.json"
+        for pattern in ["GET /", "GET /{id}", "GET /v1/../jobs", "POST //host/path", "GET /v1/*",
+                        "GET /v1//path", "GET /items?token=" + SECRET, "POST https://host/job"]:
+            with self.subTest(pattern=pattern):
+                config.write_text(json.dumps({"read": pattern}))
+                self.run_cli("--routes", config, self.log, error=True)
+        for invalid in ['{}', '{"a":"GET /v1/items","a":"GET /v2/items"}']:
+            config.write_text(invalid)
+            self.run_cli("--routes", config, self.log, error=True)
 
     def test_bad_rows_oversize_and_empty(self):
         self.log.write_text("")

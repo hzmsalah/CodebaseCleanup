@@ -23,7 +23,7 @@
     "upstream_p95_ms": 194.0
   },
   "families": {
-    "sessions": {
+    "catalog": {
       "n": 6000,
       "bytes": 54723840,
       "n200": 5700,
@@ -89,7 +89,7 @@
     "disk_free_gib": 52
   },
   "sql": {
-    "session_lookup": {
+    "item_lookup": {
       "calls": 5700,
       "avg_ms": 18,
       "cpu_ms": 7,

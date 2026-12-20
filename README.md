@@ -1,116 +1,90 @@
-# Codebase Cleanup Audit
+# Codebase Cleanup & Project Audit Skill
 
-An evidence-backed, stack-agnostic codebase cleanup, defect-remediation, and **API/server/SQL performance review** workflow packaged as both a portable **Agent Skill** (`skills/codebase-cleanup-audit/`) and a multi-ecosystem **Plugin** bundle.
+An evidence-backed, stack-agnostic codebase cleanup, performance, documentation, web accessibility, and Android vitals audit skill (`skills/codebase-cleanup-audit/`) packaged as a portable **Agent Skill** and multi-ecosystem **Plugin** bundle. Built by **Hazem Salah** and **Ammar Shihattah** (combining [CodebaseCleanup](https://github.com/hzmsalah/CodebaseCleanup) and [ProjectDocs](https://github.com/hzmsalah/ProjectDocs)).
 
-[دليل الاستخدام بالعربي](./USAGE-AR.md) · [Performance workflow](./skills/codebase-cleanup-audit/references/api-server-performance.md) · [SQL evidence](./skills/codebase-cleanup-audit/references/sql-server.md) · [Use cases](./USE-CASES.md)
+[دليل التثبيت والاستخدام بالمصري](./USAGE-AR.md) · [Performance workflow](./skills/codebase-cleanup-audit/references/api-server-performance.md) · [Review history](./skills/codebase-cleanup-audit/references/review-history.md) · [Worked examples](./USE-CASES.md)
 
 Works across **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **Gemini CLI**, **OpenCode**, **GitHub Copilot**, and any Agent Skills-compatible coding agent.
 
-## Why this skill exists
-
-Most automated cleanup prompts either skim superficially or eagerly rewrite working code based on false-positive dead-code guesses. `codebase-cleanup-audit` enforces four engineering guardrails:
-
-1. **Strictly read-only until approval:** Stages 0–2 never modify files, install packages, touch live production systems, or drop untracked report files into your repository.
-2. **Mandatory Falsification Gate:** Before reporting anything, the agent re-reads every cited `path:start-end`, traces a real trigger path for every P0/P1 bug, checks traffic mix/errors/partial samples on performance claims, and verifies dynamic/framework/public-API callers before calling any code dead.
-3. **Risk-separated execution batches:** Verified findings are numbered (`A-01`, `B-01`, `C-01`) and grouped into **Batch A** (P0 bugs), **Batch B** (P1 hardening/perf/tooling), and **Batch C** (P2 refactors and verified dead-code removal) so you pick exactly what lands.
-4. **Guarded batch-by-batch remediation:** Checks `git status` before touching disk, verifies your full test/lint/build gate between batches, forbids drive-by formatting churn, and never commits or pushes unless asked.
-
 ---
 
-## Execution Modes
+## Install
 
-| Mode | When to use | How it runs |
-| :--- | :--- | :--- |
-| **Thorough** *(default)* | Pre-release audits, dedicated cleanup sprints, inheriting unfamiliar codebases | Full Stage 0 inventory + adaptive parallel multi-lane audit across stack-matched checklists + complete Batch A/B/C report + `Checked & Clean` summary. |
-| **Quick** (`quick` / `--quick`) | Fast branch/PR triage, quick health checks, tighter time or token budgets | `inventory.mjs --quick` (top 15 monoliths + recent git-churn hotspots) + single focused read-only pass over entry points, static hits, and hotspots. Keeps the same Falsification Gate and Stage 3 safety; caps output at top 10 verified findings. |
-| **Performance** | API latency, 5xx spikes, host CPU/RAM/disk pressure, SQL bottlenecks, or before/after release comparisons | Offline read-only analysis of Nginx combined/JSONL logs ([api_window.py](./skills/codebase-cleanup-audit/scripts/api_window.py)), bounded Linux host metrics ([host_sample.py](./skills/codebase-cleanup-audit/scripts/host_sample.py)), SQL Server Query Store / PostgreSQL aggregates ([sql-server.md](./skills/codebase-cleanup-audit/references/sql-server.md)), and per-route regression comparison ([compare_windows.py](./skills/codebase-cleanup-audit/scripts/compare_windows.py)) — zero infrastructure credentials or pip dependencies required. |
-
-All modes also support modifiers:
-- **Scoped:** *"Audit only `packages/api`"*
-- **Audit-Only:** *"Audit this repo and give me the report only — don't edit files"*
-- **Pre-Approved Batch:** *"Audit and fix P0 bugs only"* (still completes Stages 0–2 and dirty-tree guard before touching Batch A; holds Batches B & C)
-
----
-
-## 4-Stage Pipeline
-
-1. **Stage 0 — Scope, Inventory, Static Scans & Baseline:** Runs the optional zero-dependency read-only [inventory.mjs](./skills/codebase-cleanup-audit/scripts/inventory.mjs) (or native `git` fallback), excludes lockfiles/generated/vendored/binary noise, runs already-installed static analyzers (`tsc`, `eslint`, `knip`, `ruff`, `mypy`, `go vet`, `clippy`), and records baseline health.
-2. **Stage 1 — Adaptive Read-Only Audit:** Loads only the matching stack sections from [lane-checklists.md](./skills/codebase-cleanup-audit/references/lane-checklists.md) (Web/React, Backend/SQL, Stateful Dashboards, CSS/RTL/A11y, Python/Go/Rust/Mobile, CI & Ops Scripts) and, when performance is in scope, [api-server-performance.md](./skills/codebase-cleanup-audit/references/api-server-performance.md).
-3. **Stage 2 — Falsification Gate & Batched Report:** Re-verifies every citation, deduplicates cross-lane hits, and renders a structured report per [report-template.md](./skills/codebase-cleanup-audit/references/report-template.md). Stops for your batch selection.
-4. **Stage 3 — Guarded Batch-by-Batch Remediation:** Checks `git status`, fixes Batch A + regression tests → runs full verification gate → moves to Batch B → verifies gate → then Batch C (if approved) → verifies gate.
-
----
-
-## Try the Performance Comparison in Under a Minute
-
-From the repository root, run the synthetic before/after comparison with Python 3.10+ (standard library only):
-
-```sh
-python3 -B skills/codebase-cleanup-audit/scripts/compare_windows.py examples/before.json examples/after.json
-```
-
-The synthetic fixtures ([before.json](./examples/before.json) and [after.json](./examples/after.json)) show how an overall p95 improvement (`199 ms -> 124 ms`) can still hide a severe per-route `checkout` regression (`200 ms -> 380 ms` and `5xx: 2 -> 20`).
-
----
-
-## Sample Code Audit Output
-
-```markdown
-## Batch Summary
-| Batch | Priority | Findings | Blast Radius | Cross-Lane Confirmed |
-| :--- | :--- | :---: | :--- | :---: |
-| **Batch A** | P0 — Verified Bugs | 2 | Surgical | 1 |
-| **Batch B** | P1 — Hardening, Perf & Tooling | 3 | Low–Medium | 0 |
-| **Batch C** | P2 — Refactors & Verified Dead Code | 2 | Medium | 0 |
-
-### A-01 — Stale-snapshot PUT overwrites concurrent stock updates `[Multi-lane confirmed]`
-- **Location:** `src/admin/ProductToggle.tsx:48-71`
-- **Trigger / Evidence:** Clicking inline active toggle sends full cached `product` payload from mount (`PUT /api/products/:id`), reverting stock decrements made since load.
-- **Impact:** Silent inventory data corruption
-- **Proposed Fix:** Send narrow `PATCH /api/products/:id/status` (or `{ active }` delta) and refresh row state from server response.
-- **Contract / Test Guard:** Preserve `PUT` contract; add API + Vitest regression test verifying stock survives status toggles.
-- **Confidence:** High
-```
-
-See **[USE-CASES.md](./USE-CASES.md)** for full step-by-step transcripts across Thorough, Quick, Scoped Python API, and API/Server Performance audits (and **[USAGE-AR.md](./USAGE-AR.md)** for the Arabic performance guide).
-
----
-
-## Install from GitHub
-
-### As a portable Agent Skill (Antigravity, Claude Code, Codex, Cursor, OpenCode, Copilot)
+### Option 1: Portable Agent Skill CLI (Antigravity, Claude Code, Codex, Cursor, OpenCode, Copilot)
 ```bash
 npx skills add hzmsalah/CodebaseCleanup
 ```
-Or explicitly select the skill:
+Or target the skill explicitly:
 ```bash
 npx skills add hzmsalah/CodebaseCleanup --skill codebase-cleanup-audit
 ```
 
-### As an Antigravity Plugin
+### Option 2: Antigravity / Claude Code Plugin
 ```bash
+# Antigravity
 agy plugin install https://github.com/hzmsalah/CodebaseCleanup
 ```
+For **Claude Code**, install from `https://github.com/hzmsalah/CodebaseCleanup` via the plugin manager (reads `.claude-plugin/plugin.json` and loads `skills/` automatically).
 
-### As a Claude Code Plugin
-Install from `https://github.com/hzmsalah/CodebaseCleanup` via Claude Code's plugin manager (reads `.claude-plugin/plugin.json` and loads `skills/` automatically).
+### Option 3: Local / Offline Installer (`install.py`, ideal for Codex)
+From a clone or extracted copy of this repository:
+```bash
+# Install globally to ~/.agents/skills/codebase-cleanup-audit (use --dry-run to preview)
+python3 install.py
+
+# Or install into a single repository's .agents/skills/
+python3 install.py --project "/path/to/repo"
+```
+`install.py` preserves existing differing copies untouched and includes hidden template files. Keep a single active copy and open a new session after installing.
+
+**Starter prompt:**
+> `/codebase-cleanup-audit` Review this project in read-only mode. Compare it with its last report, show verified evidence, and summarize the highest-impact fixes without editing, building, or deploying.
 
 ---
 
-## Prerequisites
+## What You Can Audit
 
-- **Git** (used for tracked-file inventory, churn hotspots, and pre-edit working-tree safety checks; saved performance snapshots can be compared offline without Git).
-- **Node.js 20+** *(optional)* — powers the zero-dependency read-only helper `scripts/inventory.mjs`. If Node.js is absent, the skill falls back to native `git` commands.
-- **Python 3.10+** *(optional)* — powers the zero-dependency performance analysis scripts (`api_window.py`, `compare_windows.py`, and Linux-only `host_sample.py`).
+| Request | Evidence & Scope |
+| :--- | :--- |
+| **Thorough or Quick code cleanup** | Read-only Git inventory (`inventory.mjs`), churn hotspots, stack-matched checklists ([lane-checklists.md](./skills/codebase-cleanup-audit/references/lane-checklists.md)), strict Falsification Gate, and risk-separated Batches A/B/C with batch-by-batch gate verification. |
+| **API, server & SQL performance** | Local Nginx combined/JSONL logs ([api_window.py](./skills/codebase-cleanup-audit/scripts/api_window.py)), custom route patterns ([routes.json](./examples/routes.json)), bounded Linux host sampling ([host_sample.py](./skills/codebase-cleanup-audit/scripts/host_sample.py)), [SQL Server Query Store / PostgreSQL evidence](./skills/codebase-cleanup-audit/references/sql-server.md), and before/after regression analysis ([compare_windows.py](./skills/codebase-cleanup-audit/scripts/compare_windows.py)). |
+| **Web experience & SQL safety** | [W3Schools-informed checks](./skills/codebase-cleanup-audit/references/web-guidance.md) for HTML semantics, forms, keyboard/focus, contrast, responsive RTL/LTR layout, JS/DOM performance, and parameterized SQL. |
+| **Android vitals & DEX / R8** | [Saved Android CLI JSON](./skills/codebase-cleanup-audit/references/android-vitals.md) (`android_vitals.py`), separating estimates from matched R8 statistics, checking known R8 overflow versions, and evaluating optional `--android-target` goals. |
+| **ProjectDocs & handbook** | [ProjectDocs workflow](./skills/codebase-cleanup-audit/references/project-spec.md) read-only doc inventory, spec readiness, and code-vs-handbook checks. Scaffolding, doc moves, and tooling upgrades run only when explicitly requested. |
 
-## Verify Locally
+---
+
+## Cumulative Review History & Decision Briefs
+
+Audits track verified issues across revisions outside your Git repository (defaulting to `~/.local/state/codebase-audit`, overridable via `CODEBASE_AUDIT_REPORTS` or `--reports`):
+
+- **Stable IDs & 5 evidence-backed states:** Every issue keeps its ID across revisions and transitions only on verified evidence (**لسه موجودة**, **اتصلحت جزئيًا**, **اتصلحت واتختبرت**, **مشكلة جديدة**, **محتاجة تحقق**).
+- **Multiple outputs:** Cumulative JSON register, detailed Markdown report, self-contained responsive/A4-printable HTML summary brief, short Markdown summary, and optional Excel workbook (`--excel` when `openpyxl` is installed).
+- See [review-history.md](./skills/codebase-cleanup-audit/references/review-history.md) for the schema, legacy Excel import, and read-only summary reprints.
+
+---
+
+## Requirements & Smoke Test
+
+- **Git**, **Python 3.10+**, and **Node.js 20+** (core scripts use standard libraries only; `openpyxl` is optional for Excel export; `host_sample.py` requires Linux).
+
+Try the synthetic before/after API comparison without touching any live service:
+
+```bash
+python3 -B skills/codebase-cleanup-audit/scripts/compare_windows.py examples/before.json examples/after.json
+```
+
+The fixtures ([before.json](./examples/before.json) and [after.json](./examples/after.json)) demonstrate how an overall p95 improvement (`199 ms -> 124 ms`) can still hide a severe `checkout` regression (`200 ms -> 380 ms`, `5xx: 2 -> 20`).
+
+### Run the Full Verification Suite
 
 ```bash
 node scripts/verify-plugin.mjs
 python3 -B -m unittest discover -s skills/codebase-cleanup-audit/tests -v
+python3 -B -m unittest discover -s tests -v
 ```
-*(Use `python` instead of `python3` on Windows.)*
+*(Use `python` instead of `python3` on Windows. Excel export tests skip automatically when `openpyxl` is not installed.)*
 
-## License
+## Credits & License
 
-[MIT](./LICENSE)
+See [AUTHORS.md](./AUTHORS.md) for full authorship and provenance. Released under the [MIT License](./LICENSE) (embedded ProjectDocs template under [LICENSE-ProjectDocs](./skills/codebase-cleanup-audit/LICENSE-ProjectDocs)).

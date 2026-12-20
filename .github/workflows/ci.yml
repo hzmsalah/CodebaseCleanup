@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Validate manifests, skill, inventory and perf suite (${{ matrix.os }})
+    name: Validate manifests, skill, docs, perf and installer (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
@@ -34,7 +34,9 @@ jobs:
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-      - name: Run plugin verification suite
+      - name: Run plugin verification and ProjectDocs tests
         run: node scripts/verify-plugin.mjs
-      - name: Run performance tool unit tests
+      - name: Run skill Python test suite
         run: python -B -m unittest discover -s skills/codebase-cleanup-audit/tests -v
+      - name: Run portable installer tests
+        run: python -B -m unittest discover -s tests -v
